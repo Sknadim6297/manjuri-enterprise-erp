@@ -118,3 +118,43 @@ it('resolves inter-state place of supply from party state code', function () {
     expect($pos['supply_type'])->toBe('inter')
         ->and($pos['place_of_supply_code'])->toBe('27');
 });
+
+it('normalizes alphabetic WB state code to intra-state West Bengal', function () {
+    $pos = $this->gst->resolvePlaceOfSupply('WB', 'West Bengal');
+
+    expect($pos['supply_type'])->toBe('intra')
+        ->and($pos['place_of_supply_code'])->toBe('19');
+});
+
+it('allows nil-rated zero tax without requiring CGST/SGST', function () {
+    $line = $this->gst->calculateLine([
+        'quantity' => 10,
+        'unit_rate' => 22,
+        'discount_percentage' => 10,
+        'gst_classification' => 'nil_rated',
+        'gst_percentage' => 0,
+    ], 'intra');
+
+    expect($line['taxable_amount'])->toBe(198.0)
+        ->and($line['total_gst'])->toBe(0.0)
+        ->and($line['line_total'])->toBe(198.0);
+});
+
+it('calculates the reported purchase scenario at 18% intra after discount', function () {
+    $line = $this->gst->calculateLine([
+        'quantity' => 10,
+        'unit_rate' => 22,
+        'discount_percentage' => 10,
+        'gst_classification' => 'taxable',
+        'gst_percentage' => 18,
+        'cgst_percentage' => 9,
+        'sgst_percentage' => 9,
+        'igst_percentage' => 18,
+    ], 'intra');
+
+    expect($line['taxable_amount'])->toBe(198.0)
+        ->and($line['cgst_amount'])->toBe(17.82)
+        ->and($line['sgst_amount'])->toBe(17.82)
+        ->and($line['total_gst'])->toBe(35.64)
+        ->and($line['line_total'])->toBe(233.64);
+});

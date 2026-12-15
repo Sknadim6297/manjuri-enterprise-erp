@@ -1071,11 +1071,11 @@ class BillingController extends Controller
 
 	protected function prepareProductGstLines(array $productItems, Customer $customer, array $validated, ?Invoice $existing = null): array
 	{
-		$partyStateCode = $customer->state_code;
 		$partyStateName = $customer->state;
+		$partyStateCode = $this->gstService->normalizeStateCode($customer->state_code, $partyStateName);
 
 		$pos = $this->gstService->resolvePlaceOfSupply(
-			$partyStateCode,
+			$partyStateCode !== '' ? $partyStateCode : $customer->state_code,
 			$partyStateName,
 			$validated['place_of_supply_code'] ?? $existing?->place_of_supply_code,
 			$validated['place_of_supply'] ?? $existing?->place_of_supply

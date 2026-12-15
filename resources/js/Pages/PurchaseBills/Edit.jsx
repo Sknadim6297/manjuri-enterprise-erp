@@ -3,8 +3,79 @@ import { Head, useForm, router } from '@inertiajs/react';
 import SidebarLayout from '../../Layouts/SidebarLayout';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
+import {
+    normalizeStateCode,
+    resolveSupplyType,
+    isZeroRatedClassification,
+    normalizeClassification,
+} from '@/utils/indianStates';
 
-export default function Edit({ purchaseBill, vendors, items: allItems = [], flash }) {
+const round2 = (n) => Math.round((parseFloat(n) || 0) * 100) / 100;
+
+const resolveItemRates = (item) => {
+    const master = item?.gst_master || item?.gstMaster || null;
+    const classification = normalizeClassification(item?.gst_classification || master?.classification || 'taxable');
+    let gstPercentage = parseFloat(master?.gst_percentage ?? item?.gst_percentage ?? 0) || 0;
+    let cgst = parseFloat(master?.cgst_percentage ?? 0) || 0;
+    let sgst = parseFloat(master?.sgst_percentage ?? 0) || 0;
+    let igst = parseFloat(master?.igst_percentage ?? 0) || 0;
+    if (gstPercentage > 0 && cgst <= 0 && sgst <= 0) {
+        cgst = round2(gstPercentage / 2);
+        sgst = round2(gstPercentage - cgst);
+        igst = gstPercentage;
+    }
+    return { classification, gstPercentage, cgst, sgst, igst, master };
+};
+
+const calcLineFromItem = (row, supplyType) => {
+    const qty = parseFloat(row.quantity) || 0;
+    const price = parseFloat(row.unit_price) || 0;
+    const gross = round2(qty * price);
+    const discPct = parseFloat(row.discount_percentage) || 0;
+    const discount = round2((gross * discPct) / 100);
+    const taxable = round2(Math.max(0, gross - discount));
+    const rates = resolveItemRates(row);
+    let cgst = 0;
+    let sgst = 0;
+    let igst = 0;
+    let lineGstPct = rates.gstPercentage;
+    if (!isZeroRatedClassification(rates.classification) && taxable > 0) {
+        if (supplyType === 'intra') {
+            let cRate = rates.cgst;
+            let sRate = rates.sgst;
+            if (cRate <= 0 && sRate <= 0 && rates.gstPercentage > 0) {
+                cRate = round2(rates.gstPercentage / 2);
+                sRate = round2(rates.gstPercentage - cRate);
+            }
+            cgst = round2((taxable * cRate) / 100);
+            sgst = round2((taxable * sRate) / 100);
+            lineGstPct = round2(cRate + sRate);
+        } else if (supplyType === 'inter') {
+            const iRate = rates.igst > 0 ? rates.igst : rates.gstPercentage;
+            igst = round2((taxable * iRate) / 100);
+            lineGstPct = iRate;
+        }
+    } else {
+        lineGstPct = 0;
+    }
+    const totalGst = round2(cgst + sgst + igst);
+    return {
+        ...row,
+        gst_classification: rates.classification,
+        gst_percentage: lineGstPct,
+        gst_master_id: rates.master?.id || row.gst_master_id || null,
+        gst_master: rates.master || row.gst_master || null,
+        taxable_amount: taxable,
+        cgst_amount: cgst,
+        sgst_amount: sgst,
+        igst_amount: igst,
+        total_gst: totalGst,
+        net_rate: qty > 0 ? round2(taxable / qty) : 0,
+        amount: round2(taxable + totalGst),
+    };
+};
+
+export default function Edit({ purchaseBill, vendors, items: allItems = [], flash, companyStateCode = '', companyState = '' }) {
     const getItemLabel = (item) => `${item.item_code} - ${item.name}`;
     const getItemSearchText = (item) => `${item.item_code} ${item.name} ${item.default_unit_price ?? ''} ${item.unit_price ?? ''}`.toLowerCase();
     const formatCurrency = (value) => `Rs. ${parseFloat(value || 0).toFixed(2)}`;
@@ -293,47 +364,65 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
     };
 
     useEffect(() => {
-        const subtotal = data.items.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
         const deliveryCharges = parseFloat(data.delivery_charges) || 0;
-        const gstType = data.gst_type || 'intra';
-        const cgstPct = parseFloat(data.cgst_percentage) || 0;
-        const sgstPct = parseFloat(data.sgst_percentage) || 0;
-        const igstPct = parseFloat(data.igst_percentage) || 0;
+        const supply = resolveSupplyType(
+            companyStateCode,
+            purchaseBill.vendor_state_code || purchaseBill.vendor?.state_code,
+            companyState,
+            purchaseBill.vendor_state || purchaseBill.vendor?.state
+        );
+        const supplyType = supply.supplyType === 'unknown' ? (data.gst_type || 'intra') : supply.supplyType;
+        const pricedItems = data.items.map((row) => {
+            const catalog = liveItems.find((itm) => String(itm.id) === String(row.item_id));
+            return calcLineFromItem({
+                ...row,
+                gst_master: row.gst_master || catalog?.gst_master || catalog?.gstMaster,
+                gst_classification: row.gst_classification || catalog?.gst_classification,
+                gst_master_id: row.gst_master_id || catalog?.gst_master_id,
+                gst_percentage: catalog?.gst_master?.gst_percentage ?? catalog?.gst_percentage ?? row.gst_percentage,
+            }, supplyType);
+        });
+        const taxableSum = round2(pricedItems.reduce((sum, item) => sum + (parseFloat(item.taxable_amount) || 0), 0));
+        const cgstAmount = round2(pricedItems.reduce((sum, item) => sum + (parseFloat(item.cgst_amount) || 0), 0));
+        const sgstAmount = round2(pricedItems.reduce((sum, item) => sum + (parseFloat(item.sgst_amount) || 0), 0));
+        const igstAmount = round2(pricedItems.reduce((sum, item) => sum + (parseFloat(item.igst_amount) || 0), 0));
+        const gstAmount = round2(cgstAmount + sgstAmount + igstAmount);
         const tcsPct = parseFloat(data.tcs_percentage) || 0;
         const roundOff = parseFloat(data.round_off) || 0;
         const discount = parseFloat(data.discount) || 0;
+        const baseAmount = round2(taxableSum + deliveryCharges);
+        const tcsAmount = round2(((baseAmount + gstAmount) * tcsPct) / 100);
+        const netAmount = round2(baseAmount + gstAmount + tcsAmount + roundOff - discount);
+        const cgstPct = taxableSum > 0 && supplyType === 'intra' ? round2((cgstAmount / taxableSum) * 100) : 0;
+        const sgstPct = taxableSum > 0 && supplyType === 'intra' ? round2((sgstAmount / taxableSum) * 100) : 0;
+        const igstPct = taxableSum > 0 && supplyType === 'inter' ? round2((igstAmount / taxableSum) * 100) : 0;
 
-        const baseAmount = subtotal + deliveryCharges;
-
-        let cgstAmount = 0;
-        let sgstAmount = 0;
-        let igstAmount = 0;
-
-        if (gstType === 'intra') {
-            cgstAmount = (baseAmount * cgstPct) / 100;
-            sgstAmount = (baseAmount * sgstPct) / 100;
-        } else {
-            igstAmount = (baseAmount * igstPct) / 100;
-        }
-
-        const gstAmount = cgstAmount + sgstAmount + igstAmount;
-        const tcsAmount = ((baseAmount + gstAmount) * tcsPct) / 100;
-        const grossAmount = baseAmount;
-        const netAmount = Number((grossAmount + gstAmount + tcsAmount + roundOff - discount).toFixed(2));
-
-        setData((prev) => ({
-            ...prev,
-            subtotal: subtotal.toFixed(2),
-            gross_amount: grossAmount.toFixed(2),
-            cgst_amount: cgstAmount.toFixed(2),
-            sgst_amount: sgstAmount.toFixed(2),
-            igst_amount: igstAmount.toFixed(2),
-            tcs_amount: tcsAmount.toFixed(2),
-            tax: gstAmount.toFixed(2),
-            total: netAmount.toFixed(2),
-            net_amount: netAmount.toFixed(2),
-        }));
-    }, [data.items, data.delivery_charges, data.gst_type, data.cgst_percentage, data.sgst_percentage, data.igst_percentage, data.tcs_percentage, data.round_off, data.discount]);
+        setData((prev) => {
+            const needsLineSync = prev.items.some((row, idx) =>
+                String(row.amount) !== String(pricedItems[idx]?.amount)
+                || String(row.total_gst || 0) !== String(pricedItems[idx]?.total_gst || 0)
+                || String(row.gst_percentage || 0) !== String(pricedItems[idx]?.gst_percentage || 0)
+            );
+            return {
+                ...prev,
+                ...(needsLineSync ? { items: pricedItems } : {}),
+                gst_type: supplyType,
+                cgst_percentage: String(cgstPct),
+                sgst_percentage: String(sgstPct),
+                igst_percentage: String(igstPct),
+                subtotal: taxableSum.toFixed(2),
+                gross_amount: baseAmount.toFixed(2),
+                cgst_amount: cgstAmount.toFixed(2),
+                sgst_amount: sgstAmount.toFixed(2),
+                igst_amount: igstAmount.toFixed(2),
+                tcs_amount: tcsAmount.toFixed(2),
+                tax: gstAmount.toFixed(2),
+                total: netAmount.toFixed(2),
+                net_amount: netAmount.toFixed(2),
+            };
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [data.items, data.delivery_charges, data.tcs_percentage, data.round_off, data.discount, companyStateCode, companyState, liveItems]);
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -344,25 +433,14 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
             return;
         }
 
-        const cgstPct = parseFloat(data.cgst_percentage) || 0;
-        const sgstPct = parseFloat(data.sgst_percentage) || 0;
-        const igstPct = parseFloat(data.igst_percentage) || 0;
-        const hasCgst = cgstPct > 0;
-        const hasSgst = sgstPct > 0;
-        const hasIgst = igstPct > 0;
-
-        if (!hasCgst && !hasSgst && !hasIgst) {
-            window.showError?.('Please enter either IGST or CGST & SGST.');
-            return;
-        }
-
-        if ((hasCgst && !hasSgst) || (!hasCgst && hasSgst)) {
-            window.showError?.('Both CGST and SGST are required.');
-            return;
-        }
-
-        if (hasIgst && (hasCgst || hasSgst)) {
-            window.showError?.('You cannot enter IGST with CGST & SGST.');
+        const incomplete = data.items.find((item) => {
+            if (!item.item_id || !(parseFloat(item.quantity) > 0)) return false;
+            const rates = resolveItemRates(item);
+            if (isZeroRatedClassification(rates.classification)) return false;
+            return rates.gstPercentage <= 0 && rates.cgst <= 0 && rates.sgst <= 0 && rates.igst <= 0;
+        });
+        if (incomplete) {
+            window.showError?.('Product GST Master is incomplete (0% taxable). Assign GST 5%/12%/18%/28% or Nil/Exempt/Non-GST in Product Master.');
             return;
         }
 

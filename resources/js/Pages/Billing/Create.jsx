@@ -3,6 +3,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
+import { normalizeStateCode as padStateCode } from '@/utils/indianStates';
 
 const ZERO_CLASSIFICATIONS = new Set(['exempted', 'exempt', 'nil_rated', 'non_gst']);
 
@@ -23,12 +24,6 @@ const formatCurrency = (value) => {
         return '₹0.00';
     }
     return `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-};
-
-const padStateCode = (code) => {
-    const digits = String(code || '').replace(/\D/g, '');
-    if (!digits) return '';
-    return digits.padStart(2, '0').slice(0, 2);
 };
 
 const resolveRatesFromProduct = (product) => {

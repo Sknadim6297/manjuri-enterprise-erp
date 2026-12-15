@@ -129,14 +129,14 @@ class BillingCompany extends Model
 
     public function stateCodeResolved(): string
     {
-        $explicit = trim((string) ($this->state_code ?? ''));
-        if ($explicit !== '') {
-            return str_pad(preg_replace('/\D/', '', $explicit) ?: $explicit, 2, '0', STR_PAD_LEFT);
+        $code = \App\Support\IndianStates::normalize($this->state_code, $this->state);
+        if ($code !== '') {
+            return $code;
         }
 
         $gstin = strtoupper(trim((string) ($this->gstin ?? '')));
         if (strlen($gstin) >= 2) {
-            return substr($gstin, 0, 2);
+            return \App\Support\IndianStates::normalize(substr($gstin, 0, 2));
         }
 
         return '';

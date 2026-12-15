@@ -200,6 +200,14 @@ class BillingCompanyController extends Controller
             $validated['state_code'] = substr(strtoupper((string) $validated['gstin']), 0, 2);
         }
 
+        $normalizedState = \App\Support\IndianStates::normalize(
+            $validated['state_code'] ?? null,
+            $validated['state'] ?? null
+        );
+        if ($normalizedState !== '') {
+            $validated['state_code'] = $normalizedState;
+        }
+
         if (! empty($validated['addresses']) && is_array($validated['addresses'])) {
             $validated['addresses'] = array_values(array_filter(array_map(
                 fn ($a) => trim((string) $a),

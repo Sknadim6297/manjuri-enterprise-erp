@@ -90,7 +90,10 @@ class CustomerController extends Controller
             'pincode' => $validated['pincode'],
             'location' => $validated['location'],
             'state' => $validated['state'] ?? null,
-            'state_code' => $validated['state_code'] ?? null,
+            'state_code' => \App\Support\IndianStates::normalize(
+                $validated['state_code'] ?? null,
+                $validated['state'] ?? null
+            ) ?: ($validated['state_code'] ?? null),
             'alternate_mobile' => $validated['alternate_mobile'] ?? null,
             'source' => $validated['source'],
             'gst_number' => $validated['gst_number'] ?? null,
@@ -163,7 +166,10 @@ class CustomerController extends Controller
             'pincode' => $validated['pincode'],
             'location' => $validated['location'],
             'state' => $validated['state'] ?? null,
-            'state_code' => $validated['state_code'] ?? null,
+            'state_code' => \App\Support\IndianStates::normalize(
+                $validated['state_code'] ?? null,
+                $validated['state'] ?? null
+            ) ?: ($validated['state_code'] ?? null),
             'alternate_mobile' => $validated['alternate_mobile'] ?? null,
             'source' => $validated['source'],
             'gst_number' => $validated['gst_number'] ?? null,

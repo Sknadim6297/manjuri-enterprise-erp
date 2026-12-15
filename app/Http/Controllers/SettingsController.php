@@ -223,8 +223,16 @@ class SettingsController extends Controller
                 $request->boolean('use_text_branding') ? 'true' : 'false'
             );
         }
-        if (array_key_exists('company_state_code', $validatedWebsite)) {
-            Setting::setValue('company_state_code', str_pad(trim($validatedWebsite['company_state_code'] ?? ''), 2, '0', STR_PAD_LEFT));
+        if (array_key_exists('company_state_code', $validatedWebsite) || array_key_exists('company_state', $validatedWebsite)) {
+            $normalized = \App\Support\IndianStates::normalize(
+                $validatedWebsite['company_state_code'] ?? Setting::getValue('company_state_code', ''),
+                $validatedWebsite['company_state'] ?? Setting::getValue('company_state', '')
+            );
+            if ($normalized !== '') {
+                Setting::setValue('company_state_code', $normalized);
+            } elseif (array_key_exists('company_state_code', $validatedWebsite)) {
+                Setting::setValue('company_state_code', str_pad(trim($validatedWebsite['company_state_code'] ?? ''), 2, '0', STR_PAD_LEFT));
+            }
         }
         $addressPartKeys = ['company_village', 'company_post_office', 'company_district', 'company_pin'];
         if (collect($addressPartKeys)->contains(fn ($key) => array_key_exists($key, $validatedWebsite))) {

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GstMaster;
 use App\Models\Setting;
+use App\Support\IndianStates;
 use InvalidArgumentException;
 
 class GstCalculationService
@@ -26,7 +27,8 @@ class GstCalculationService
             'exempt', 'exempted' => self::EXEMPTED,
             'nil', 'nil_rated', 'nil-rated' => self::NIL_RATED,
             'non_gst', 'non-gst', 'nongst' => self::NON_GST,
-            'non_exempted', 'taxable', '' => self::TAXABLE,
+            'non_exempted' => self::NON_EXEMPTED,
+            'taxable', '' => self::TAXABLE,
             default => $value !== '' ? $value : self::TAXABLE,
         };
     }
@@ -38,6 +40,17 @@ class GstCalculationService
             self::EXEMPT,
             self::NIL_RATED,
             self::NON_GST,
+        ], true);
+    }
+
+    /**
+     * Classifications that require a positive GST rate configuration.
+     */
+    public function requiresPositiveGstRate(string $classification): bool
+    {
+        return in_array($this->normalizeClassification($classification), [
+            self::TAXABLE,
+            self::NON_EXEMPTED,
         ], true);
     }
 
@@ -56,30 +69,30 @@ class GstCalculationService
     public function companyStateCode(): string
     {
         if ($this->billingCompany) {
-            $code = $this->billingCompany->stateCodeResolved();
+            $code = IndianStates::normalize(
+                $this->billingCompany->state_code,
+                $this->billingCompany->state
+            );
             if ($code !== '') {
                 return $code;
             }
 
-            $state = trim((string) ($this->billingCompany->state ?? ''));
-            if ($state !== '') {
-                return $this->stateNameToCode($state) ?? '';
+            $gstin = strtoupper(trim((string) ($this->billingCompany->gstin ?? '')));
+            if (strlen($gstin) >= 2) {
+                return IndianStates::normalize(substr($gstin, 0, 2));
             }
         }
 
         $explicit = trim((string) Setting::getValue('company_state_code', ''));
-        if ($explicit !== '') {
-            return str_pad(preg_replace('/\D/', '', $explicit) ?: $explicit, 2, '0', STR_PAD_LEFT);
+        $state = trim((string) Setting::getValue('company_state', ''));
+        $code = IndianStates::normalize($explicit, $state);
+        if ($code !== '') {
+            return $code;
         }
 
         $gstin = strtoupper(trim((string) Setting::getValue('company_gstin', '')));
         if (strlen($gstin) >= 2) {
-            return substr($gstin, 0, 2);
-        }
-
-        $state = trim((string) Setting::getValue('company_state', ''));
-        if ($state !== '') {
-            return $this->stateNameToCode($state) ?? '';
+            return IndianStates::normalize(substr($gstin, 0, 2));
         }
 
         return '';
@@ -88,18 +101,18 @@ class GstCalculationService
     /**
      * Determine place of supply and tax treatment.
      *
-     * @return array{place_of_supply:string,place_of_supply_code:string,supply_type:string}
+     * @return array{place_of_supply:string,place_of_supply_code:string,supply_type:string,company_state_code:string}
      */
     public function resolvePlaceOfSupply(?string $partyStateCode, ?string $partyStateName = null, ?string $explicitPlaceCode = null, ?string $explicitPlaceName = null): array
     {
-        $code = str_pad(preg_replace('/\D/', '', (string) ($explicitPlaceCode ?: $partyStateCode)) ?: '', 2, '0', STR_PAD_LEFT);
-        if ($code === '00' || $code === '') {
-            $code = $this->stateNameToCode($explicitPlaceName ?: $partyStateName) ?? '';
-        }
+        $code = IndianStates::normalize(
+            $explicitPlaceCode ?: $partyStateCode,
+            $explicitPlaceName ?: $partyStateName
+        );
 
         $name = trim((string) ($explicitPlaceName ?: $partyStateName ?: ''));
         if ($name === '' && $code !== '') {
-            $name = $this->stateCodeToName($code) ?? $code;
+            $name = IndianStates::nameFromCode($code) ?? $code;
         }
 
         $companyCode = $this->companyStateCode();
@@ -110,7 +123,7 @@ class GstCalculationService
         $supplyType = $companyCode === $code ? 'intra' : 'inter';
 
         return [
-            'place_of_supply' => $name !== '' ? $name : $code,
+            'place_of_supply' => $name !== '' ? $name : ($code),
             'place_of_supply_code' => $code,
             'supply_type' => $supplyType,
             'company_state_code' => $companyCode,
@@ -120,18 +133,7 @@ class GstCalculationService
     /**
      * Calculate a single line item. Rates must come from GST master / snapshots — never invent.
      *
-     * @param  array{
-     *   quantity:float|int|string,
-     *   unit_rate:float|int|string,
-     *   discount_amount?:float|int|string,
-     *   discount_percentage?:float|int|string,
-     *   gst_classification:string,
-     *   gst_percentage?:float|int|string|null,
-     *   cgst_percentage?:float|int|string|null,
-     *   sgst_percentage?:float|int|string|null,
-     *   igst_percentage?:float|int|string|null,
-     *   gst_master_id?:int|null
-     * }  $line
+     * @param  array<string, mixed>  $line
      * @return array<string, mixed>
      */
     public function calculateLine(array $line, string $supplyType): array
@@ -166,7 +168,7 @@ class GstCalculationService
         if ($this->isZeroRated($classification)) {
             $gstRate = 0.0;
         } else {
-            $rates = $this->resolveRates($line);
+            $rates = $this->resolveRates($line, $classification);
             $gstRate = $rates['gst_percentage'];
 
             if ($supplyType === 'intra') {
@@ -177,7 +179,9 @@ class GstCalculationService
                     $sgstRate = $this->money($gstRate - $cgstRate, 3);
                 }
                 if ($cgstRate <= 0 || $sgstRate <= 0) {
-                    throw new InvalidArgumentException('Incomplete GST configuration for taxable intra-state line (CGST/SGST required).');
+                    throw new InvalidArgumentException(
+                        'Incomplete GST Master for taxable intra-state line: configure CGST and SGST (or a positive GST %) on the product GST Master.'
+                    );
                 }
                 $cgst = $this->money($taxable * $cgstRate / 100, 2);
                 $sgst = $this->money($taxable * $sgstRate / 100, 2);
@@ -186,7 +190,9 @@ class GstCalculationService
             } else {
                 $igstRate = $rates['igst_percentage'] > 0 ? $rates['igst_percentage'] : $gstRate;
                 if ($igstRate <= 0) {
-                    throw new InvalidArgumentException('Incomplete GST configuration for taxable inter-state line (IGST required).');
+                    throw new InvalidArgumentException(
+                        'Incomplete GST Master for taxable inter-state line: configure IGST (or a positive GST %) on the product GST Master.'
+                    );
                 }
                 $igst = $this->money($taxable * $igstRate / 100, 2);
                 $cgst = 0.0;
@@ -280,26 +286,46 @@ class GstCalculationService
      * @param  array<string, mixed>  $line
      * @return array{gst_percentage:float,cgst_percentage:float,sgst_percentage:float,igst_percentage:float}
      */
-    protected function resolveRates(array $line): array
+    protected function resolveRates(array $line, string $classification): array
     {
-        $gst = isset($line['gst_percentage']) ? (float) $line['gst_percentage'] : null;
-        $cgst = isset($line['cgst_percentage']) ? (float) $line['cgst_percentage'] : null;
-        $sgst = isset($line['sgst_percentage']) ? (float) $line['sgst_percentage'] : null;
-        $igst = isset($line['igst_percentage']) ? (float) $line['igst_percentage'] : null;
+        $gst = array_key_exists('gst_percentage', $line) && $line['gst_percentage'] !== null && $line['gst_percentage'] !== ''
+            ? (float) $line['gst_percentage']
+            : null;
+        $cgst = array_key_exists('cgst_percentage', $line) && $line['cgst_percentage'] !== null && $line['cgst_percentage'] !== ''
+            ? (float) $line['cgst_percentage']
+            : null;
+        $sgst = array_key_exists('sgst_percentage', $line) && $line['sgst_percentage'] !== null && $line['sgst_percentage'] !== ''
+            ? (float) $line['sgst_percentage']
+            : null;
+        $igst = array_key_exists('igst_percentage', $line) && $line['igst_percentage'] !== null && $line['igst_percentage'] !== ''
+            ? (float) $line['igst_percentage']
+            : null;
 
-        if ((! $gst || $gst <= 0) && ! empty($line['gst_master_id'])) {
+        $master = null;
+        if (! empty($line['gst_master_id'])) {
             $master = GstMaster::query()->find($line['gst_master_id']);
             if (! $master) {
-                throw new InvalidArgumentException('GST master not found for taxable product.');
+                throw new InvalidArgumentException('GST Master not found for this product. Assign a valid GST Master in Product Master.');
             }
+        }
+
+        // Prefer GST Master rates when linked — avoids stale 0% on item rows.
+        if ($master) {
             $gst = (float) $master->gst_percentage;
             $cgst = (float) $master->cgst_percentage;
             $sgst = (float) $master->sgst_percentage;
             $igst = (float) $master->igst_percentage;
         }
 
-        if ($gst === null || $gst < 0) {
-            throw new InvalidArgumentException('Taxable product has incomplete GST rate configuration.');
+        if ($gst === null) {
+            throw new InvalidArgumentException('Taxable product has incomplete GST rate configuration. Link a GST Master with rates on the product.');
+        }
+
+        if ($this->requiresPositiveGstRate($classification) && $gst <= 0 && ($cgst ?? 0) <= 0 && ($sgst ?? 0) <= 0 && ($igst ?? 0) <= 0) {
+            $label = $master?->tax_name ?: 'selected GST Master';
+            throw new InvalidArgumentException(
+                "Incomplete GST configuration for taxable product ({$label}): GST % is 0 with no CGST/SGST/IGST. Assign a GST Master that has the correct rate (e.g. 5%, 12%, 18%, 28%), or change the classification to Nil Rated / Exempt / Non-GST if zero tax applies."
+            );
         }
 
         return [
@@ -317,74 +343,27 @@ class GstCalculationService
 
     public function stateNameToCode(?string $name): ?string
     {
-        if (! $name) {
-            return null;
-        }
+        $code = IndianStates::normalize(null, $name);
 
-        $map = $this->stateMap();
-        $key = strtolower(trim($name));
-
-        return $map[$key] ?? null;
+        return $code !== '' ? $code : null;
     }
 
     public function stateCodeToName(?string $code): ?string
     {
-        if (! $code) {
-            return null;
-        }
+        return IndianStates::nameFromCode($code);
+    }
 
-        $code = str_pad(preg_replace('/\D/', '', $code) ?: $code, 2, '0', STR_PAD_LEFT);
-        foreach ($this->stateMap() as $name => $stateCode) {
-            if ($stateCode === $code) {
-                return ucwords($name);
-            }
-        }
-
-        return null;
+    public function normalizeStateCode(?string $code, ?string $stateName = null): string
+    {
+        return IndianStates::normalize($code, $stateName);
     }
 
     /**
+     * @deprecated Use IndianStates::map()
      * @return array<string, string>
      */
     protected function stateMap(): array
     {
-        return [
-            'jammu and kashmir' => '01',
-            'himachal pradesh' => '02',
-            'punjab' => '03',
-            'chandigarh' => '04',
-            'uttarakhand' => '05',
-            'haryana' => '06',
-            'delhi' => '07',
-            'rajasthan' => '08',
-            'uttar pradesh' => '09',
-            'bihar' => '10',
-            'sikkim' => '11',
-            'arunachal pradesh' => '12',
-            'nagaland' => '13',
-            'manipur' => '14',
-            'mizoram' => '15',
-            'tripura' => '16',
-            'meghalaya' => '17',
-            'assam' => '18',
-            'west bengal' => '19',
-            'jharkhand' => '20',
-            'odisha' => '21',
-            'chhattisgarh' => '22',
-            'madhya pradesh' => '23',
-            'gujarat' => '24',
-            'dadra and nagar haveli and daman and diu' => '26',
-            'maharashtra' => '27',
-            'karnataka' => '29',
-            'goa' => '30',
-            'lakshadweep' => '31',
-            'kerala' => '32',
-            'tamil nadu' => '33',
-            'puducherry' => '34',
-            'andaman and nicobar islands' => '35',
-            'telangana' => '36',
-            'andhra pradesh' => '37',
-            'ladakh' => '38',
-        ];
+        return IndianStates::map();
     }
 }

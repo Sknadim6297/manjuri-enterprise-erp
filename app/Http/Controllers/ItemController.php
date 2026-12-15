@@ -197,6 +197,7 @@ class ItemController extends Controller
                 ->with([
                     'category:id,name,discount_percentage',
                     'primaryUnit:id,name,allows_decimal',
+                    'gstMaster:id,tax_name,classification,gst_percentage,cgst_percentage,sgst_percentage,igst_percentage,is_active',
                 ])
                 ->get([
                     'id',

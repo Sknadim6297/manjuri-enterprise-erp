@@ -151,13 +151,21 @@ class PurchaseBillController extends Controller
         $vendors = Vendor::select('id', 'name', 'address', 'gst_number', 'state', 'state_code')->orderBy('name')->get();
         $customers = Customer::select('id', 'name', 'address')->orderBy('name')->get();
         $items = Item::active()
-            ->with('category:id,name')
-            ->get(['id', 'item_code', 'name', 'category_id', 'hsn_code', 'unit_type', 'primary_unit_id', 'default_unit_price', 'default_discount_percentage', 'gst_percentage']);
+            ->with([
+                'category:id,name',
+                'gstMaster:id,tax_name,classification,gst_percentage,cgst_percentage,sgst_percentage,igst_percentage,is_active',
+            ])
+            ->get([
+                'id', 'item_code', 'name', 'category_id', 'hsn_code', 'unit_type', 'primary_unit_id',
+                'default_unit_price', 'default_discount_percentage', 'gst_percentage', 'gst_master_id', 'gst_classification',
+            ]);
 
         return Inertia::render('PurchaseBills/CreateNew', [
             'vendors' => $vendors,
             'customers' => $customers,
-            'items' => $items
+            'items' => $items,
+            'companyStateCode' => $this->gstCalculationService->companyStateCode(),
+            'companyState' => \App\Models\Setting::getValue('company_state', ''),
         ]);
     }
 
@@ -188,7 +196,10 @@ class PurchaseBillController extends Controller
         try {
             $computed = $this->buildPurchaseComputation($validated, $items, $vendor);
         } catch (InvalidArgumentException $e) {
-            throw ValidationException::withMessages(['gst_rule' => $e->getMessage()]);
+            throw ValidationException::withMessages([
+                'items' => $e->getMessage(),
+                'gst_rule' => $e->getMessage(),
+            ]);
         }
 
         $items = $computed['items'];
@@ -285,15 +296,23 @@ class PurchaseBillController extends Controller
     public function edit(string $id)
     {
         $purchaseBill = PurchaseBill::with(['vendor'])->findOrFail($id);
-        $vendors = Vendor::select('id', 'name', 'address')->orderBy('name')->get();
+        $vendors = Vendor::select('id', 'name', 'address', 'gst_number', 'state', 'state_code')->orderBy('name')->get();
         $items = Item::active()
-            ->with('category:id,name')
-            ->get(['id', 'item_code', 'name', 'category_id', 'hsn_code', 'unit_type', 'default_unit_price', 'default_discount_percentage', 'gst_percentage']);
+            ->with([
+                'category:id,name',
+                'gstMaster:id,tax_name,classification,gst_percentage,cgst_percentage,sgst_percentage,igst_percentage,is_active',
+            ])
+            ->get([
+                'id', 'item_code', 'name', 'category_id', 'hsn_code', 'unit_type', 'primary_unit_id',
+                'default_unit_price', 'default_discount_percentage', 'gst_percentage', 'gst_master_id', 'gst_classification',
+            ]);
 
         return Inertia::render('PurchaseBills/Edit', [
             'purchaseBill' => $purchaseBill,
             'vendors' => $vendors,
-            'items' => $items
+            'items' => $items,
+            'companyStateCode' => $this->gstCalculationService->companyStateCode(),
+            'companyState' => \App\Models\Setting::getValue('company_state', ''),
         ]);
     }
 
@@ -320,7 +339,10 @@ class PurchaseBillController extends Controller
         try {
             $computed = $this->buildPurchaseComputation($validated, $items, $vendor);
         } catch (InvalidArgumentException $e) {
-            throw ValidationException::withMessages(['gst_rule' => $e->getMessage()]);
+            throw ValidationException::withMessages([
+                'items' => $e->getMessage(),
+                'gst_rule' => $e->getMessage(),
+            ]);
         }
 
         $items = $computed['items'];
@@ -579,15 +601,19 @@ class PurchaseBillController extends Controller
 
         $vendorGstin = trim((string) ($validated['vendor_gstin'] ?? $vendor->gst_number ?? ''));
         $vendorState = trim((string) ($validated['vendor_state'] ?? $vendor->state ?? ''));
-        $vendorStateCode = trim((string) ($validated['vendor_state_code'] ?? $vendor->state_code ?? ''));
+        $vendorStateCode = $this->gstCalculationService->normalizeStateCode(
+            $validated['vendor_state_code'] ?? $vendor->state_code ?? null,
+            $vendorState ?: null
+        );
 
         $place = $this->gstCalculationService->resolvePlaceOfSupply(
-            $vendorStateCode ?: null,
+            $vendorStateCode !== '' ? $vendorStateCode : null,
             $vendorState ?: null,
             $validated['place_of_supply_code'] ?? null,
             $validated['place_of_supply'] ?? null,
         );
 
+        // Domestic ordinary purchases: supply type is always derived from place of supply.
         $supplyType = $place['supply_type'];
         $gstLines = [];
         $enrichedItems = [];
@@ -607,9 +633,10 @@ class PurchaseBillController extends Controller
             }
 
             $unit = $this->resolveItemUnit($itemMaster, isset($row['unit_id']) ? (int) $row['unit_id'] : null);
+            $master = $itemMaster->gstMaster;
             $classification = $row['gst_classification']
                 ?? $itemMaster->gst_classification
-                ?? ($itemMaster->gstMaster?->classification)
+                ?? ($master?->classification)
                 ?? GstCalculationService::TAXABLE;
 
             $lineInput = [
@@ -617,18 +644,26 @@ class PurchaseBillController extends Controller
                 'unit_rate' => $row['unit_price'] ?? 0,
                 'discount_percentage' => $row['discount_percentage'] ?? 0,
                 'gst_classification' => $classification,
-                'gst_percentage' => $row['gst_percentage'] ?? $itemMaster->gst_percentage,
+                'gst_percentage' => $master?->gst_percentage ?? $itemMaster->gst_percentage,
                 'gst_master_id' => $row['gst_master_id'] ?? $itemMaster->gst_master_id,
             ];
 
-            if ($itemMaster->gstMaster) {
-                $lineInput['cgst_percentage'] = $itemMaster->gstMaster->cgst_percentage;
-                $lineInput['sgst_percentage'] = $itemMaster->gstMaster->sgst_percentage;
-                $lineInput['igst_percentage'] = $itemMaster->gstMaster->igst_percentage;
+            if ($master) {
+                $lineInput['cgst_percentage'] = $master->cgst_percentage;
+                $lineInput['sgst_percentage'] = $master->sgst_percentage;
+                $lineInput['igst_percentage'] = $master->igst_percentage;
             }
 
             $gstLines[] = $lineInput;
-            $calculated = $this->gstCalculationService->calculateLine($lineInput, $supplyType);
+            try {
+                $calculated = $this->gstCalculationService->calculateLine($lineInput, $supplyType);
+            } catch (InvalidArgumentException $e) {
+                throw new InvalidArgumentException(
+                    "Line ".($index + 1)." ({$itemMaster->name}): ".$e->getMessage(),
+                    0,
+                    $e
+                );
+            }
 
             $netRate = $calculated['quantity'] > 0
                 ? round($calculated['taxable_amount'] / $calculated['quantity'], 2)
@@ -727,7 +762,7 @@ class PurchaseBillController extends Controller
                 'supplier_invoice_date' => $validated['supplier_invoice_date'] ?? null,
                 'vendor_gstin' => $vendorGstin ?: null,
                 'vendor_state' => $vendorState ?: $place['place_of_supply'],
-                'vendor_state_code' => $vendorStateCode ?: $place['place_of_supply_code'],
+                'vendor_state_code' => $place['place_of_supply_code'],
                 'place_of_supply' => $place['place_of_supply'],
                 'place_of_supply_code' => $place['place_of_supply_code'],
                 'supply_type' => $supplyType,
