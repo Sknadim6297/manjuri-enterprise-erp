@@ -69,6 +69,19 @@ class PurchaseBillsExport implements FromCollection, WithHeadings, WithMapping, 
             $query->where('total', '<=', $this->filters['max_amount']);
         }
 
+        $documentFilter = $this->filters['document_type'] ?? 'purchases';
+        if ($documentFilter === 'debit_note') {
+            $query->where('document_type', 'debit_note');
+        } elseif ($documentFilter !== 'all') {
+            $query->where(function ($q) {
+                $q->whereNull('document_type')->orWhere('document_type', '!=', 'debit_note');
+            });
+        }
+
+        if (!empty($this->filters['tax_mismatch_only'])) {
+            $query->where('supplier_tax_mismatch', true);
+        }
+
         return $query->get();
     }
 

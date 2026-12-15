@@ -60,6 +60,21 @@ class PurchaseBillController extends Controller
             $query->where('status', $request->status);
         }
 
+        $documentFilter = $request->input('document_type', 'purchases');
+        if ($documentFilter === 'debit_note') {
+            $query->where('document_type', 'debit_note');
+        } elseif ($documentFilter === 'all') {
+            // no restriction
+        } else {
+            $query->where(function ($q) {
+                $q->whereNull('document_type')->orWhere('document_type', '!=', 'debit_note');
+            });
+        }
+
+        if ($request->boolean('tax_mismatch_only')) {
+            $query->where('supplier_tax_mismatch', true);
+        }
+
         // PO Date range filter
         if ($request->filled('po_date_from')) {
             $query->where('po_date', '>=', $request->po_date_from);
@@ -87,10 +102,16 @@ class PurchaseBillController extends Controller
         // Handle export requests
         if ($request->has('export')) {
             $exportType = $request->get('export');
-            $filters = $request->only([
-                'search', 'vendor_id', 'status', 'po_date_from', 'po_date_to',
-                'expected_delivery_from', 'expected_delivery_to', 'min_amount', 'max_amount'
-            ]);
+            $filters = array_merge(
+                $request->only([
+                    'search', 'vendor_id', 'status', 'po_date_from', 'po_date_to',
+                    'expected_delivery_from', 'expected_delivery_to', 'min_amount', 'max_amount',
+                ]),
+                [
+                    'document_type' => $documentFilter,
+                    'tax_mismatch_only' => $request->boolean('tax_mismatch_only') ? '1' : '',
+                ]
+            );
 
             if ($exportType === 'excel') {
                 return Excel::download(new PurchaseBillsExport($filters), 'purchase-bills-' . date('Y-m-d') . '.xlsx');
@@ -109,10 +130,16 @@ class PurchaseBillController extends Controller
         return Inertia::render('PurchaseBills/Index', [
             'purchaseBills' => $purchaseBills,
             'vendors' => $vendors,
-            'filters' => $request->only([
-                'search', 'vendor_id', 'status', 'po_date_from', 'po_date_to',
-                'expected_delivery_from', 'expected_delivery_to', 'min_amount', 'max_amount'
-            ])
+            'filters' => array_merge(
+                $request->only([
+                    'search', 'vendor_id', 'status', 'po_date_from', 'po_date_to',
+                    'expected_delivery_from', 'expected_delivery_to', 'min_amount', 'max_amount',
+                ]),
+                [
+                    'document_type' => $documentFilter,
+                    'tax_mismatch_only' => $request->boolean('tax_mismatch_only') ? '1' : '',
+                ]
+            ),
         ]);
     }
 
@@ -215,8 +242,14 @@ class PurchaseBillController extends Controller
 
             DB::commit();
 
-            return redirect()->route('purchase-bills.index')
+            $redirect = redirect()->route('purchase-bills.show', $purchaseBill->id)
                 ->with('success', 'Purchase bill created successfully.');
+
+            if (! empty($billPayload['supplier_tax_mismatch'])) {
+                $redirect->with('warning', 'Supplier GST totals differ from calculated GST by more than ₹0.05. Review this purchase.');
+            }
+
+            return $redirect;
 
         } catch (\Exception $e) {
             DB::rollback();
@@ -347,8 +380,14 @@ class PurchaseBillController extends Controller
 
             DB::commit();
 
-            return redirect()->route('purchase-bills.index')
+            $redirect = redirect()->route('purchase-bills.show', $purchaseBill->id)
                 ->with('success', 'Purchase bill updated successfully.');
+
+            if (! empty($billPayload['supplier_tax_mismatch'])) {
+                $redirect->with('warning', 'Supplier GST totals differ from calculated GST by more than ₹0.05. Review this purchase.');
+            }
+
+            return $redirect;
 
         } catch (\Exception $e) {
             DB::rollback();

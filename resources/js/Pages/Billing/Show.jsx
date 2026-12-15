@@ -370,7 +370,7 @@ export default function Show({ invoice, flash }) {
                                 )}
                                 <div className="flex justify-between">
                                     <span className="text-gray-600 dark:text-gray-400">Total GST</span>
-                                    <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.total_gst ?? ((parseFloat(invoice.cgst_amount || 0) + parseFloat(invoice.sgst_amount || 0) + parseFloat(invoice.igst_amount || 0)))}</span>
+                                    <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.total_gst ?? (parseFloat(invoice.cgst_amount || 0) + parseFloat(invoice.sgst_amount || 0) + parseFloat(invoice.igst_amount || 0)))}</span>
                                 </div>
                                 {(parseFloat(invoice.discount || 0) > 0) && (
                                     <div className="flex justify-between">

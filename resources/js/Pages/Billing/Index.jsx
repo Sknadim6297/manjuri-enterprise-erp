@@ -8,6 +8,7 @@ export default function Index({ invoices, customers, filters, flash, financialYe
     const [customerId, setCustomerId] = useState(filters.customer_id || '');
     const [paymentStatus, setPaymentStatus] = useState(filters.payment_status || '');
     const [financialYear, setFinancialYear] = useState(filters.financial_year || '');
+    const [documentType, setDocumentType] = useState(filters.document_type || 'sales');
     const [dateFrom, setDateFrom] = useState(filters.invoice_date_from || '');
     const [dateTo, setDateTo] = useState(filters.invoice_date_to || '');
     const yearOptions = Array.isArray(financialYears) ? financialYears : [];
@@ -50,6 +51,7 @@ export default function Index({ invoices, customers, filters, flash, financialYe
             customer_id: customerId,
             payment_status: paymentStatus || undefined,
             financial_year: financialYear || undefined,
+            document_type: documentType || 'sales',
             invoice_date_from: dateFrom,
             invoice_date_to: dateTo
         }, { preserveState: true });
@@ -60,6 +62,7 @@ export default function Index({ invoices, customers, filters, flash, financialYe
         setCustomerId('');
         setPaymentStatus('');
         setFinancialYear('');
+        setDocumentType('sales');
         setDateFrom('');
         setDateTo('');
         router.get(route('billing.index'));
@@ -72,19 +75,31 @@ export default function Index({ invoices, customers, filters, flash, financialYe
             <div className="p-6">
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
                     <div>
-                        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Customer Billing</h1>
-                        <p className="text-gray-600 dark:text-gray-400 mt-1">Create and manage customer invoices</p>
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Sales</h1>
+                        <p className="text-gray-600 dark:text-gray-400 mt-1">Invoices and credit notes</p>
                     </div>
                     <Link
                         href={route('billing.create')}
                         className="mt-4 md:mt-0 bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                     >
-                        Create Invoice
+                        New Sale
                     </Link>
                 </div>
 
                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 mb-6">
-                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-4">
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Document</label>
+                            <select
+                                value={documentType}
+                                onChange={(e) => setDocumentType(e.target.value)}
+                                className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                            >
+                                <option value="sales">Sales Invoices</option>
+                                <option value="credit_note">Credit Notes</option>
+                                <option value="all">All Documents</option>
+                            </select>
+                        </div>
                         <div>
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Search</label>
                             <input
@@ -178,6 +193,7 @@ export default function Index({ invoices, customers, filters, flash, financialYe
                                 <thead className="bg-gray-50 dark:bg-gray-700">
                                     <tr>
                                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-300">Invoice</th>
+                                        <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-300">Type</th>
                                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-300">Customer</th>
                                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-300">Date</th>
                                         <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-300">Total</th>
@@ -190,6 +206,13 @@ export default function Index({ invoices, customers, filters, flash, financialYe
                                     {invoices.data.map((invoice) => (
                                         <tr key={invoice.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
                                             <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100">{invoice.invoice_number}</td>
+                                            <td className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                                                {invoice.document_type === 'credit_note'
+                                                    ? 'Credit Note'
+                                                    : invoice.document_type === 'bill_of_supply'
+                                                        ? 'Bill of Supply'
+                                                        : 'Tax Invoice'}
+                                            </td>
                                             <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100">{invoice.customer?.name}</td>
                                             <td className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{new Date(invoice.invoice_date).toLocaleDateString()}</td>
                                             <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100">{formatCurrency(invoice.total)}</td>

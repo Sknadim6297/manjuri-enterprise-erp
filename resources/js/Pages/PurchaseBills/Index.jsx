@@ -13,7 +13,9 @@ export default function Index({ auth, purchaseBills, filters, flash, vendors }) 
         expected_delivery_to: filters?.expected_delivery_to || '',
         min_amount: filters?.min_amount || '',
         max_amount: filters?.max_amount || '',
-        status: filters?.status || ''
+        status: filters?.status || '',
+        document_type: filters?.document_type || 'purchases',
+        tax_mismatch_only: filters?.tax_mismatch_only || '',
     });
 
     // Show flash messages as toasts
@@ -23,6 +25,9 @@ export default function Index({ auth, purchaseBills, filters, flash, vendors }) 
         }
         if (flash?.error) {
             window.showError(flash.error);
+        }
+        if (flash?.warning) {
+            window.showWarning?.(flash.warning);
         }
     }, [flash]);
 
@@ -61,7 +66,9 @@ export default function Index({ auth, purchaseBills, filters, flash, vendors }) 
             expected_delivery_to: '',
             min_amount: '',
             max_amount: '',
-            status: ''
+            status: '',
+            document_type: 'purchases',
+            tax_mismatch_only: '',
         });
         setSearch('');
         router.get(route('purchase-bills.index'), {}, { preserveState: true });
@@ -275,6 +282,22 @@ export default function Index({ auth, purchaseBills, filters, flash, vendors }) 
                                             </select>
                                         </div>
 
+                                        {/* Document Type */}
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                                Document
+                                            </label>
+                                            <select
+                                                value={filterData.document_type}
+                                                onChange={(e) => handleFilterChange('document_type', e.target.value)}
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                            >
+                                                <option value="purchases">Purchase Bills</option>
+                                                <option value="debit_note">Debit Notes</option>
+                                                <option value="all">All Documents</option>
+                                            </select>
+                                        </div>
+
                                         {/* Amount Range */}
                                         <div className="md:col-span-2 lg:col-span-1">
                                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -296,6 +319,19 @@ export default function Index({ auth, purchaseBills, filters, flash, vendors }) 
                                                     className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                                 />
                                             </div>
+                                        </div>
+
+                                        {/* Tax mismatch */}
+                                        <div className="flex items-end">
+                                            <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 pb-2">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={filterData.tax_mismatch_only === '1' || filterData.tax_mismatch_only === true}
+                                                    onChange={(e) => handleFilterChange('tax_mismatch_only', e.target.checked ? '1' : '')}
+                                                    className="rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                                                />
+                                                GST mismatch only
+                                            </label>
                                         </div>
                                     </div>
 
@@ -401,7 +437,17 @@ export default function Index({ auth, purchaseBills, filters, flash, vendors }) 
                                         purchaseBills.data.map((bill) => (
                                             <tr key={bill.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
                                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                                                    #{bill.po_number}
+                                                    <div className="flex flex-col gap-1">
+                                                        <span>#{bill.po_number}</span>
+                                                        <span className="text-xs font-normal text-gray-500 dark:text-gray-400">
+                                                            {bill.document_type === 'debit_note' ? 'Debit Note' : 'Purchase'}
+                                                        </span>
+                                                        {bill.supplier_tax_mismatch && (
+                                                            <span className="inline-flex w-fit items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                                                                GST mismatch
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
                                                     {bill.vendor?.name || 'N/A'}

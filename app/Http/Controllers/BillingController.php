@@ -38,15 +38,12 @@ class BillingController extends Controller
 	public function index(Request $request)
 	{
 		$query = Invoice::with('customer')
-			->where(function ($q) {
-				$q->whereNull('document_type')
-					->orWhereIn('document_type', ['tax_invoice', 'bill_of_supply']);
-			})
 			->select(
 				'id',
 				'invoice_number',
 				'invoice_date',
 				'financial_year',
+				'document_type',
 				'customer_id',
 				'total',
 				'amount_paid',
@@ -58,6 +55,18 @@ class BillingController extends Controller
 				'created_at'
 			)
 			->orderBy('created_at', 'desc');
+
+		$documentFilter = $request->input('document_type', 'sales');
+		if ($documentFilter === 'credit_note') {
+			$query->where('document_type', 'credit_note');
+		} elseif ($documentFilter === 'all') {
+			// no document_type restriction
+		} else {
+			$query->where(function ($q) {
+				$q->whereNull('document_type')
+					->orWhereIn('document_type', ['tax_invoice', 'bill_of_supply']);
+			});
+		}
 
 		if ($request->filled('search')) {
 			$search = $request->search;
@@ -121,17 +130,20 @@ class BillingController extends Controller
 			'invoices' => $invoices,
 			'customers' => $customers,
 			'financialYears' => $financialYears,
-			'filters' => $request->only([
-				'search',
-				'customer_id',
-				'payment_status',
-				'financial_year',
-				'invoice_date_from',
-				'invoice_date_to',
-				'category_id',
-				'item_id',
-				'supply_type',
-			]),
+			'filters' => array_merge(
+				$request->only([
+					'search',
+					'customer_id',
+					'payment_status',
+					'financial_year',
+					'invoice_date_from',
+					'invoice_date_to',
+					'category_id',
+					'item_id',
+					'supply_type',
+				]),
+				['document_type' => $documentFilter]
+			),
 		]);
 	}
 

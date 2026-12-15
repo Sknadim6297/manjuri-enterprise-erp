@@ -470,6 +470,15 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                         </div>
                     </div>
 
+                    {purchaseBill.supplier_tax_mismatch && (
+                        <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 px-4 py-3">
+                            <p className="text-sm font-medium text-amber-900 dark:text-amber-200">Supplier GST mismatch</p>
+                            <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+                                Entered supplier GST differs from system-calculated GST by more than ₹0.05. Review totals before saving.
+                            </p>
+                        </div>
+                    )}
+
                     <form onSubmit={handleSubmit} className="space-y-8">
                         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">Basic Information</h2>

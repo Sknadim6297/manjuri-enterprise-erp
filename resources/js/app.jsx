@@ -10,7 +10,7 @@ import ToastContainer from './Components/Toast/ToastContainer';
 import { ToastProvider } from './Components/Toast/ToastContext';
 import { ThemeProvider } from './Components/Theme/ThemeContext';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'MANJURI ENTERPRISE';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,

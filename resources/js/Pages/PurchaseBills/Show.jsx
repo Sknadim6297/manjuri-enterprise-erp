@@ -1,7 +1,16 @@
+import { useEffect } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import SidebarLayout from '../../Layouts/SidebarLayout';import { route } from '@/utils/route';import { ArrowLeftIcon, PencilIcon, TrashIcon, DocumentIcon } from '@heroicons/react/24/outline';
+import SidebarLayout from '../../Layouts/SidebarLayout';
+import { route } from '@/utils/route';
+import { ArrowLeftIcon, PencilIcon, TrashIcon, DocumentIcon } from '@heroicons/react/24/outline';
 
-export default function Show({ auth, purchaseBill }) {
+export default function Show({ auth, purchaseBill, flash }) {
+    useEffect(() => {
+        if (flash?.success) window.showSuccess?.(flash.success);
+        if (flash?.error) window.showError?.(flash.error);
+        if (flash?.warning) window.showWarning?.(flash.warning);
+    }, [flash]);
+
     const handleDelete = () => {
         if (confirm('Are you sure you want to delete this purchase bill?')) {
             router.delete(route('purchase-bills.destroy', purchaseBill.id));
@@ -92,6 +101,24 @@ export default function Show({ auth, purchaseBill }) {
                             </div>
                         </div>
                     </div>
+
+                    {purchaseBill.supplier_tax_mismatch && (
+                        <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 px-4 py-3">
+                            <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+                                Supplier GST mismatch
+                            </p>
+                            <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+                                Entered supplier GST differs from system-calculated GST by more than ₹0.05.
+                                Stored totals use calculated line GST; verify the supplier invoice before claiming ITC.
+                            </p>
+                            <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-amber-900 dark:text-amber-200">
+                                <span>Calculated GST: {formatCurrency(purchaseBill.total_gst ?? purchaseBill.tax ?? 0)}</span>
+                                <span>CGST: {formatCurrency(purchaseBill.cgst_amount ?? 0)}</span>
+                                <span>SGST: {formatCurrency(purchaseBill.sgst_amount ?? 0)}</span>
+                                <span>IGST: {formatCurrency(purchaseBill.igst_amount ?? 0)}</span>
+                            </div>
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                         {/* Main Content */}
