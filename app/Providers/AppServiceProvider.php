@@ -4,8 +4,8 @@ namespace App\Providers;
 
 use App\Listeners\LogAuthenticationActivity;
 use Illuminate\Console\Events\CommandStarting;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
@@ -49,6 +49,10 @@ class AppServiceProvider extends ServiceProvider
                 exit(1);
             }
         });
+
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
 
         Vite::prefetch(concurrency: 3);
         

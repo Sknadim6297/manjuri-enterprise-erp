@@ -49,7 +49,7 @@
 <body>
     @if($is_cancelled ?? false)
         <div class="watermark">CANCELLED</div>
-    @endif
+        @endif
 
     @php
         $formatDate = fn ($d) => $d ? $d->format('d - m - Y') : '';
@@ -63,15 +63,15 @@
         $pos = $invoice->place_of_supply ?: $custState;
         $posCode = $invoice->place_of_supply_code ?: $custStateCode;
         $phones = array_values(array_filter([
-            trim((string) ($company_phone_1 ?? '')),
-            trim((string) ($company_phone_2 ?? '')),
-            trim((string) ($company_phone_3 ?? '')),
+                trim((string) ($company_phone_1 ?? '')),
+                trim((string) ($company_phone_2 ?? '')),
+                trim((string) ($company_phone_3 ?? '')),
         ]));
         $phoneLine = count($phones) ? 'PHONE NO. '.implode(' / ', $phones) : '';
         $stateName = trim((string) ($company_state ?? ''));
         $stateCode = trim((string) ($company_state_code ?? ''));
         $stateLine = ($stateName !== '' || $stateCode !== '') ? 'State Name : '.$stateName.', Code : '.$stateCode : '';
-    @endphp
+        @endphp
 
     <div class="doc-title">{{ strtoupper($document_title ?? 'TAX INVOICE') }}</div>
 
@@ -80,10 +80,10 @@
         <tr>
             <td colspan="5" style="width:50%; border-top:none;">
                 <span class="bold" style="font-size:9px;">{{ $company_name ?? 'MANJURI ENTERPRISE' }}</span><br>
-                {{ $company_address ?? '' }}<br>
-                @if(!empty($company_address_2))
-                    {{ $company_address_2 }}<br>
-                @endif
+            {{ $company_address ?? '' }}<br>
+            @if(!empty($company_address_2))
+                {{ $company_address_2 }}<br>
+            @endif
                 @if($phoneLine !== '')
                     {{ $phoneLine }}<br>
                 @endif
@@ -128,7 +128,7 @@
                 &nbsp;
             </td>
         </tr>
-    </table>
+                </table>
 
     {{-- Consignee + dispatch --}}
     <table class="bordered" style="margin-top:-1px;">
@@ -272,7 +272,7 @@
             <td></td>
             <td class="right">{{ number_format($grand_total ?? 0, 0) }}</td>
         </tr>
-    </table>
+                </table>
 
     {{-- Amount in words --}}
     <table class="bordered no-break" style="margin-top:-1px;">
@@ -307,8 +307,8 @@
                 @endif
                 @if($show_igst ?? false)
                     <td>Rate</td><td>Amount</td>
-                @endif
-            </tr>
+    @endif
+                    </tr>
             @php $sumTaxable = 0; $sumCgst = 0; $sumSgst = 0; $sumIgst = 0; $sumTax = 0; @endphp
             @foreach($hsn_summary as $row)
                 @php
@@ -332,8 +332,8 @@
                         <td class="right">{{ number_format($row['igst_amount'], 0) }}</td>
                     @endif
                     <td class="right">{{ number_format($row['total_tax'], 0) }}</td>
-                </tr>
-            @endforeach
+                        </tr>
+                    @endforeach
             <tr class="bold">
                 <td>Total</td>
                 <td class="right">{{ number_format($sumTaxable, 0) }}</td>
@@ -356,7 +356,7 @@
                     </td>
                 </tr>
             @endif
-        </table>
+            </table>
     @endif
 
     {{-- Footer --}}

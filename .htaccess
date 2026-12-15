@@ -1,5 +1,25 @@
-<IfModule mod_rewrite.c>
-RewriteEngine On
-RewriteRule ^(.*)$ public/$1 [L]
+# Laravel shared-hosting helper when document root is the project root.
+# Preferred: set the hosting document root to the /public directory instead.
+
+DirectoryIndex index.php
+
+# Block sensitive files/folders if the project root is web-accessible
+<IfModule mod_authz_core.c>
+    <FilesMatch "(?i)^(\.env|composer\.(json|lock)|artisan|phpunit\.xml|package(-lock)?\.json)$">
+        Require all denied
+    </FilesMatch>
 </IfModule>
-php_value date.timezone "Asia/Kolkata"
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Deny access to sensitive application directories
+    RewriteRule ^(app|bootstrap|config|database|node_modules|resources|routes|storage|tests|vendor)/ - [F,L]
+    RewriteRule ^(\.env|\.git|composer\.(json|lock)|artisan) - [F,L]
+
+    # Already inside /public — do nothing
+    RewriteRule ^public/ - [L]
+
+    # Send everything through /public
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

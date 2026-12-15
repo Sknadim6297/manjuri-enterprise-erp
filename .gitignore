@@ -16,6 +16,8 @@
 #/public/build
 /public/hot
 /public/storage
+/public/public
+.env.testing
 /storage/*.key
 /storage/pail
 /vendor

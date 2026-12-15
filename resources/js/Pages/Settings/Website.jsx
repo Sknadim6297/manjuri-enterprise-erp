@@ -350,12 +350,12 @@ export default function WebsiteSettings(props) {
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">GSTIN/UIN</label>
-                                    <input
-                                        type="text"
-                                        value={data.company_gstin}
-                                        onChange={(e) => setData('company_gstin', e.target.value.toUpperCase())}
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">GSTIN/UIN</label>
+                                <input
+                                    type="text"
+                                    value={data.company_gstin}
+                                    onChange={(e) => setData('company_gstin', e.target.value.toUpperCase())}
                                         className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                     {errors.company_gstin && <p className="text-red-500 text-sm mt-1">{errors.company_gstin}</p>}

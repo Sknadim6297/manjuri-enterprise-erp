@@ -638,7 +638,7 @@ export default function Create({
                                 <textarea
                                     value={data.billing_address}
                                     onChange={(e) => setData('billing_address', e.target.value)}
-                                    rows={3}
+                                        rows={3}
                                     className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
                                 />
                                 {errors.billing_address && <div className="text-red-600 text-sm mt-1">{errors.billing_address}</div>}
@@ -762,35 +762,35 @@ export default function Create({
                                             return (
                                                 <tr key={index} className="align-top">
                                                     <td className="px-2 py-2 min-w-[10rem]">
-                                                        <select
-                                                            value={item.category_id}
-                                                            onChange={(e) => updateProductItem(index, 'category_id', e.target.value)}
+                                            <select
+                                                value={item.category_id}
+                                                onChange={(e) => updateProductItem(index, 'category_id', e.target.value)}
                                                             className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                                        >
+                                            >
                                                             <option value="">Category</option>
                                                             {(categories || []).map((category) => (
-                                                                <option key={category.id} value={category.id}>
+                                                    <option key={category.id} value={category.id}>
                                                                     {category.name}
-                                                                </option>
-                                                            ))}
-                                                        </select>
+                                                    </option>
+                                                ))}
+                                            </select>
                                                         {productItemError(index, 'category_id') && (
                                                             <p className="text-red-600 text-xs mt-1">{productItemError(index, 'category_id')}</p>
                                                         )}
                                                     </td>
                                                     <td className="px-2 py-2 min-w-[12rem]">
-                                                        <select
+                                            <select
                                                             value={item.item_id}
                                                             onChange={(e) => updateProductItem(index, 'item_id', e.target.value)}
-                                                            disabled={!item.category_id}
+                                                disabled={!item.category_id}
                                                             className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
                                                         >
                                                             <option value="">Product</option>
                                                             {products.map((p) => (
                                                                 <option key={p.id} value={p.id}>
                                                                     {p.name}
-                                                                </option>
-                                                            ))}
+                                                    </option>
+                                                ))}
                                                         </select>
                                                         {productItemError(index, 'stock_id') && (
                                                             <p className="text-red-600 text-xs mt-1">{productItemError(index, 'stock_id')}</p>
@@ -809,8 +809,8 @@ export default function Create({
                                                                     {u.name}
                                                                 </option>
                                                             ))}
-                                                        </select>
-                                                        {item.stock_id && (
+                                            </select>
+                                            {item.stock_id && (
                                                             <p className="text-xs text-gray-500 mt-1">
                                                                 Avail: {parseFloat(item.available_stock || 0).toLocaleString('en-IN')}
                                                             </p>
@@ -837,12 +837,12 @@ export default function Create({
                                                         />
                                                     </td>
                                                     <td className="px-2 py-2">
-                                                        <input
-                                                            type="number"
-                                                            min="0.01"
-                                                            step="0.01"
-                                                            value={item.quantity}
-                                                            onChange={(e) => updateProductItem(index, 'quantity', e.target.value)}
+                                            <input
+                                                type="number"
+                                                min="0.01"
+                                                step="0.01"
+                                                value={item.quantity}
+                                                onChange={(e) => updateProductItem(index, 'quantity', e.target.value)}
                                                             className="w-20 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
                                                         />
                                                         {productItemError(index, 'quantity') && (
@@ -850,23 +850,23 @@ export default function Create({
                                                         )}
                                                     </td>
                                                     <td className="px-2 py-2">
-                                                        <input
-                                                            type="number"
-                                                            min="0"
-                                                            step="0.01"
-                                                            value={item.unit_price}
-                                                            onChange={(e) => updateProductItem(index, 'unit_price', e.target.value)}
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={item.unit_price}
+                                                onChange={(e) => updateProductItem(index, 'unit_price', e.target.value)}
                                                             className="w-24 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                                        />
+                                            />
                                                     </td>
                                                     <td className="px-2 py-2">
-                                                        <input
-                                                            type="number"
-                                                            min="0"
-                                                            max="100"
-                                                            step="0.01"
-                                                            value={item.discount_percentage}
-                                                            onChange={(e) => updateProductItem(index, 'discount_percentage', e.target.value)}
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="100"
+                                                step="0.01"
+                                                value={item.discount_percentage}
+                                                onChange={(e) => updateProductItem(index, 'discount_percentage', e.target.value)}
                                                             className="w-20 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
                                                         />
                                                     </td>
@@ -874,13 +874,13 @@ export default function Create({
                                                         {formatCurrency(item.line_total)}
                                                     </td>
                                                     <td className="px-2 py-2">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => removeProductItem(index)}
+                                            <button
+                                                type="button"
+                                                onClick={() => removeProductItem(index)}
                                                             className="p-1 text-red-600 hover:text-red-700"
-                                                        >
-                                                            <TrashIcon className="w-5 h-5" />
-                                                        </button>
+                                            >
+                                                <TrashIcon className="w-5 h-5" />
+                                            </button>
                                                     </td>
                                                 </tr>
                                             );
@@ -927,19 +927,19 @@ export default function Create({
                                 />
                                 {errors.notes && <div className="text-red-600 text-sm mt-1">{errors.notes}</div>}
                             </div>
-                            <div>
+                                <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Advance Payment</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={data.advance_payment}
-                                    onChange={(e) => setData('advance_payment', e.target.value)}
-                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                />
-                                {errors.advance_payment && <div className="text-red-600 text-sm mt-1">{errors.advance_payment}</div>}
-                            </div>
-                        </div>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={data.advance_payment}
+                                        onChange={(e) => setData('advance_payment', e.target.value)}
+                                        className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                    />
+                                    {errors.advance_payment && <div className="text-red-600 text-sm mt-1">{errors.advance_payment}</div>}
+                                </div>
+                                </div>
 
                         {taxPreview.supplyType === 'unknown' && (
                             <p className="text-xs text-amber-700 dark:text-amber-300 mb-3">
@@ -958,7 +958,7 @@ export default function Create({
                                 <span className="font-medium text-gray-900 dark:text-white">
                                     -{formatCurrency(taxPreview.totalDiscount)}
                                 </span>
-                            </div>
+                        </div>
                             <div className="flex justify-between">
                                 <span>Taxable</span>
                                 <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.taxableAmount)}</span>
@@ -969,7 +969,7 @@ export default function Create({
                             </div>
                             {(taxPreview.supplyType === 'intra' || taxPreview.supplyType === 'unknown') && (
                                 <>
-                                    <div className="flex justify-between">
+                            <div className="flex justify-between">
                                         <span>CGST{taxPreview.supplyType === 'unknown' ? ' (est.)' : ''}</span>
                                         <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.cgst)}</span>
                                     </div>
