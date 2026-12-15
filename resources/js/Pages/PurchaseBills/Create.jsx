@@ -352,7 +352,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         value={data.po_date}
                                         onChange={(e) => setData('po_date', e.target.value)}
                                         required
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                     />
                                     {errors.po_date && <div className="text-red-500 text-sm mt-1">{errors.po_date}</div>}
                                 </div>
@@ -366,7 +366,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         value={data.expected_delivery}
                                         onChange={(e) => setData('expected_delivery', e.target.value)}
                                         required
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                     />
                                     {errors.expected_delivery && <div className="text-red-500 text-sm mt-1">{errors.expected_delivery}</div>}
                                 </div>
@@ -379,7 +379,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         value={data.vendor_id}
                                         onChange={(e) => handleVendorChange(e.target.value)}
                                         required
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                     >
                                         <option value="">Select Vendor</option>
                                         {vendors.map(vendor => (
@@ -413,7 +413,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         onChange={(e) => setData('deliver_address', e.target.value)}
                                         rows={2}
                                         required
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                     />
                                     {errors.deliver_address && <div className="text-red-500 text-sm mt-1">{errors.deliver_address}</div>}
                                 </div>
@@ -426,7 +426,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         type="date"
                                         value={data.expected_delivery}
                                         onChange={(e) => setData('expected_delivery', e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                     />
                                     {errors.expected_delivery && <div className="text-red-500 text-sm mt-1">{errors.expected_delivery}</div>}
                                 </div>
@@ -439,7 +439,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         type="file"
                                         multiple
                                         onChange={handleFileChange}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                     />
                                     {fileList.length > 0 && (
                                         <ul className="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -493,7 +493,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                                         onChange={(e) => updateItem(index, 'product', e.target.value)}
                                                         placeholder="Description"
                                                         required
-                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                     />
                                                 </td>
                                                 <td className="px-4 py-3">
@@ -502,7 +502,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                                         value={item.hsn_code}
                                                         onChange={(e) => updateItem(index, 'hsn_code', e.target.value)}
                                                         placeholder="HSN Code"
-                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                     />
                                                 </td>
                                                 <td className="px-4 py-3">
@@ -514,7 +514,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                                         step="0.01"
                                                         placeholder="0"
                                                         required
-                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                     />
                                                 </td>
                                                 <td className="px-4 py-3">
@@ -522,7 +522,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                                         value={item.measurement}
                                                         onChange={(e) => updateItem(index, 'measurement', e.target.value)}
                                                         required
-                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                     >
                                                         {measurementUnits.map(unit => (
                                                             <option key={unit} value={unit}>
@@ -540,7 +540,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                                         step="0.01"
                                                         placeholder="0.00"
                                                         required
-                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                     />
                                                 </td>
                                                 <td className="px-4 py-3">
@@ -552,7 +552,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                                         max="100"
                                                         step="0.01"
                                                         placeholder="0"
-                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                     />
                                                 </td>
                                                 <td className="px-4 py-3">
@@ -611,7 +611,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         onChange={(e) => setData('delivery_charges', e.target.value)}
                                         min="0"
                                         step="0.01"
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
                                 <div>
@@ -619,7 +619,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                     <select
                                         value={data.gst_type}
                                         onChange={(e) => handleGstTypeChange(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     >
                                         <option value="intra">Intra-state (CGST + SGST)</option>
                                         <option value="inter">Inter-state (IGST)</option>
@@ -634,7 +634,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         min="0"
                                         max="100"
                                         step="0.01"
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
                                 <div>
@@ -646,7 +646,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         min="0"
                                         max="100"
                                         step="0.01"
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
                                 <div>
@@ -658,7 +658,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         min="0"
                                         max="100"
                                         step="0.01"
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
                                 <div>
@@ -697,7 +697,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         min="0"
                                         max="100"
                                         step="0.01"
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
                                 <div>
@@ -716,7 +716,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         value={data.round_off}
                                         onChange={(e) => setData('round_off', e.target.value)}
                                         step="0.01"
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
                                 <div>
@@ -744,7 +744,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         value={data.terms}
                                         onChange={(e) => setData('terms', e.target.value)}
                                         rows={4}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
 
@@ -756,7 +756,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         value={data.notes}
                                         onChange={(e) => setData('notes', e.target.value)}
                                         rows={4}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
 
@@ -768,7 +768,7 @@ export default function Create({ auth, vendors, customers, flash }) {
                                         type="text"
                                         value={data.reference}
                                         onChange={(e) => setData('reference', e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                     />
                                 </div>
                             </div>

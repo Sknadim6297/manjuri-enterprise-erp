@@ -10,7 +10,7 @@ export default function Show({ unit }) {
                 <div className="mb-6 flex items-center justify-between">
                     <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{unit.name}</h1>
                     <div className="space-x-3">
-                        <Link href={route('units.edit', unit.id)} className="text-blue-600">Edit</Link>
+                        <Link href={route('units.edit', unit.id)} className="text-primary-600">Edit</Link>
                         <Link href={route('units.index')} className="text-primary-600">Back</Link>
                     </div>
                 </div>

@@ -65,7 +65,7 @@ export default function Edit({ subAdmin, menus, roles }) {
                                 type="text"
                                 value={data.name}
                                 onChange={(e) => setData('name', e.target.value)}
-                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
+                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
                                     errors.name ? 'border-red-500' : 'border-gray-300'
                                 }`}
                                 placeholder="Full Name"
@@ -80,7 +80,7 @@ export default function Edit({ subAdmin, menus, roles }) {
                                 type="email"
                                 value={data.email}
                                 onChange={(e) => setData('email', e.target.value)}
-                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
+                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
                                     errors.email ? 'border-red-500' : 'border-gray-300'
                                 }`}
                                 placeholder="email@example.com"
@@ -95,7 +95,7 @@ export default function Edit({ subAdmin, menus, roles }) {
                                 type="password"
                                 value={data.password}
                                 onChange={(e) => setData('password', e.target.value)}
-                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
+                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
                                     errors.password ? 'border-red-500' : 'border-gray-300'
                                 }`}
                                 placeholder="••••••••"
@@ -110,7 +110,7 @@ export default function Edit({ subAdmin, menus, roles }) {
                                 type="password"
                                 value={data.password_confirmation}
                                 onChange={(e) => setData('password_confirmation', e.target.value)}
-                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
+                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
                                     errors.password_confirmation ? 'border-red-500' : 'border-gray-300'
                                 }`}
                                 placeholder="••••••••"
@@ -124,7 +124,7 @@ export default function Edit({ subAdmin, menus, roles }) {
                             <select
                                 value={data.role_id}
                                 onChange={(e) => handleRoleChange(e.target.value)}
-                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
+                                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white ${
                                     errors.role_id ? 'border-red-500' : 'border-gray-300'
                                 }`}
                             >
@@ -147,7 +147,7 @@ export default function Edit({ subAdmin, menus, roles }) {
                                         type="checkbox"
                                         checked={data.selected_menus.includes(menu.id)}
                                         onChange={() => handleMenuToggle(menu.id)}
-                                        className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                                        className="w-4 h-4 text-primary-600 rounded focus:ring-2 focus:ring-primary-500"
                                     />
                                     <div>
                                         <p className="text-sm font-medium text-gray-900 dark:text-white">{getMenuLabel(menu)}</p>
@@ -170,7 +170,7 @@ export default function Edit({ subAdmin, menus, roles }) {
                         <button
                             type="submit"
                             disabled={processing}
-                            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
                         >
                             {processing ? 'Updating...' : 'Update Sub-Admin'}
                         </button>

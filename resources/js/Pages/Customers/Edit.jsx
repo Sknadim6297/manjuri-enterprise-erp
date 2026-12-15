@@ -2,9 +2,10 @@ import React, { useEffect } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { route } from '@/utils/route';
+import { normalizeGstin, validatePartyGstin } from '@/utils/gstin';
 
 export default function Edit({ customer, flash }) {
-    const { data, setData, put, processing, errors } = useForm({
+    const { data, setData, put, processing, errors, transform } = useForm({
         name: customer.name || '',
         email: customer.email || '',
         mobile_number: customer.mobile_number || '',
@@ -21,6 +22,12 @@ export default function Edit({ customer, flash }) {
         opening_balance: String(customer.opening_balance ?? 0),
         is_active: customer.is_active ?? true,
     });
+
+    transform((form) => ({
+        ...form,
+        gst_number: normalizeGstin(form.gst_number),
+        is_gst_registered: !!form.is_gst_registered,
+    }));
 
     // Show flash messages as toasts
     useEffect(() => {
@@ -40,6 +47,11 @@ export default function Edit({ customer, flash }) {
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        const gstError = validatePartyGstin(data.gst_number, data.is_gst_registered);
+        if (gstError) {
+            window.showError?.(gstError);
+            return;
+        }
         put(route('customers.update', customer.id));
     };
 
@@ -268,22 +280,33 @@ export default function Edit({ customer, flash }) {
                                     </label>
                                 </div>
 
-                                {/* GST Number */}
+                                {/* GSTIN */}
                                 <div className="md:col-span-2">
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                        GST Number
+                                        GSTIN
+                                        {data.is_gst_registered ? (
+                                            <span className="text-red-500 ml-1">*</span>
+                                        ) : (
+                                            <span className="text-gray-400 text-xs font-normal ml-1">(optional)</span>
+                                        )}
                                     </label>
                                     <input
                                         type="text"
                                         value={data.gst_number}
                                         onChange={(e) => setData('gst_number', e.target.value.toUpperCase())}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
-                                        placeholder="Enter GST number (optional)"
+                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-gray-700 dark:text-white font-mono"
+                                        placeholder={data.is_gst_registered ? 'Enter 15-character GSTIN (e.g., 22AAAAA0000A1Z5)' : 'Optional — leave blank if not GST registered'}
                                         maxLength="15"
+                                        aria-required={data.is_gst_registered}
                                     />
                                     {errors.gst_number && (
                                         <p className="text-red-500 text-sm mt-1">{errors.gst_number}</p>
                                     )}
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        {data.is_gst_registered
+                                            ? 'Required: valid 15-character GSTIN when GST Registered is checked.'
+                                            : 'Not required for unregistered customers. If entered, must be a valid 15-character GSTIN.'}
+                                    </p>
                                 </div>
 
                                 {/* Active Status */}

@@ -248,7 +248,7 @@ export default function Index({ invoices, customers, filters, flash, financialYe
                                                     )}
                                                     <a
                                                         href={`${route('billing.download', invoice.id)}?copy=customer`}
-                                                        className="text-teal-600 hover:text-teal-700 text-sm"
+                                                        className="text-primary-600 hover:text-primary-700 text-sm"
                                                     >
                                                         PDF
                                                     </a>

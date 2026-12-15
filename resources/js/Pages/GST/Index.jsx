@@ -155,10 +155,10 @@ export default function Index({ gstSummary, outputGSTDetails, inputGSTDetails, o
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                     <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-5">
                         <h2 className="font-medium text-gray-500 dark:text-gray-300">Output GST</h2>
-                        <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{formatCurrency(gstSummary.output_gst)}</p>
+                        <p className="text-3xl font-bold text-primary-600 dark:text-primary-400">{formatCurrency(gstSummary.output_gst)}</p>
                         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Taxable: {formatCurrency(gstSummary.output_taxable)}</p>
                         <p className="text-xs text-gray-500 dark:text-gray-400">Records: {gstSummary.output_count}</p>
-                        <button onClick={() => setShowOutputDetails(!showOutputDetails)} className="mt-3 text-sm text-blue-600">{showOutputDetails ? 'Hide' : 'Show'} output details</button>
+                        <button onClick={() => setShowOutputDetails(!showOutputDetails)} className="mt-3 text-sm text-primary-600">{showOutputDetails ? 'Hide' : 'Show'} output details</button>
                     </div>
                     <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-5">
                         <h2 className="font-medium text-gray-500 dark:text-gray-300">Input GST</h2>

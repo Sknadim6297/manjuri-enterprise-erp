@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Support\GstinRules;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -58,7 +59,11 @@ class CustomerController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
+        $request->merge([
+            'gst_number' => GstinRules::normalize($request->input('gst_number')),
+        ]);
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'mobile_number' => 'required|string|max:10',
@@ -70,28 +75,28 @@ class CustomerController extends Controller
             'state_code' => 'nullable|string|max:4',
             'alternate_mobile' => 'nullable|string|max:10',
             'source' => 'required|string|max:255',
-            'gst_number' => 'nullable|string|size:15|regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/',
+            'gst_number' => GstinRules::forParty($request),
             'is_gst_registered' => 'boolean',
             'opening_balance' => 'nullable|numeric',
-            'is_active' => 'boolean'
-        ]);
+            'is_active' => 'boolean',
+        ], GstinRules::messages());
 
         Customer::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'mobile_number' => $request->mobile_number,
-            'address' => $request->address,
-            'delivery_address' => $request->delivery_address,
-            'pincode' => $request->pincode,
-            'location' => $request->location,
-            'state' => $request->state,
-            'state_code' => $request->state_code,
-            'alternate_mobile' => $request->alternate_mobile,
-            'source' => $request->source,
-            'gst_number' => $request->gst_number,
+            'name' => $validated['name'],
+            'email' => $validated['email'] ?? null,
+            'mobile_number' => $validated['mobile_number'],
+            'address' => $validated['address'],
+            'delivery_address' => $validated['delivery_address'] ?? null,
+            'pincode' => $validated['pincode'],
+            'location' => $validated['location'],
+            'state' => $validated['state'] ?? null,
+            'state_code' => $validated['state_code'] ?? null,
+            'alternate_mobile' => $validated['alternate_mobile'] ?? null,
+            'source' => $validated['source'],
+            'gst_number' => $validated['gst_number'] ?? null,
             'is_gst_registered' => $request->boolean('is_gst_registered'),
-            'opening_balance' => $request->opening_balance ?? 0,
-            'is_active' => $request->is_active ?? true
+            'opening_balance' => $validated['opening_balance'] ?? 0,
+            'is_active' => $request->boolean('is_active', true),
         ]);
 
         return redirect()->route('customers.index')
@@ -127,7 +132,11 @@ class CustomerController extends Controller
      */
     public function update(Request $request, Customer $customer)
     {
-        $request->validate([
+        $request->merge([
+            'gst_number' => GstinRules::normalize($request->input('gst_number')),
+        ]);
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'mobile_number' => 'required|string|max:10',
@@ -139,28 +148,28 @@ class CustomerController extends Controller
             'state_code' => 'nullable|string|max:4',
             'alternate_mobile' => 'nullable|string|max:10',
             'source' => 'required|string|max:255',
-            'gst_number' => 'nullable|string|size:15|regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/',
+            'gst_number' => GstinRules::forParty($request),
             'is_gst_registered' => 'boolean',
             'opening_balance' => 'nullable|numeric',
-            'is_active' => 'boolean'
-        ]);
+            'is_active' => 'boolean',
+        ], GstinRules::messages());
 
         $customer->update([
-            'name' => $request->name,
-            'email' => $request->email,
-            'mobile_number' => $request->mobile_number,
-            'address' => $request->address,
-            'delivery_address' => $request->delivery_address,
-            'pincode' => $request->pincode,
-            'location' => $request->location,
-            'state' => $request->state,
-            'state_code' => $request->state_code,
-            'alternate_mobile' => $request->alternate_mobile,
-            'source' => $request->source,
-            'gst_number' => $request->gst_number,
+            'name' => $validated['name'],
+            'email' => $validated['email'] ?? null,
+            'mobile_number' => $validated['mobile_number'],
+            'address' => $validated['address'],
+            'delivery_address' => $validated['delivery_address'] ?? null,
+            'pincode' => $validated['pincode'],
+            'location' => $validated['location'],
+            'state' => $validated['state'] ?? null,
+            'state_code' => $validated['state_code'] ?? null,
+            'alternate_mobile' => $validated['alternate_mobile'] ?? null,
+            'source' => $validated['source'],
+            'gst_number' => $validated['gst_number'] ?? null,
             'is_gst_registered' => $request->boolean('is_gst_registered'),
-            'opening_balance' => $request->opening_balance ?? 0,
-            'is_active' => $request->is_active ?? true
+            'opening_balance' => $validated['opening_balance'] ?? 0,
+            'is_active' => $request->boolean('is_active', true),
         ]);
 
         return redirect()->route('customers.index')

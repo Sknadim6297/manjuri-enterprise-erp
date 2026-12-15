@@ -34,7 +34,7 @@ export default function Index({ subAdmins, filters }) {
                     </div>
                     <Link
                         href={route('sub-admins.create')}
-                        className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="inline-flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
                     >
                         <PlusIcon className="w-5 h-5 mr-2" />
                         New Sub-Admin
@@ -49,11 +49,11 @@ export default function Index({ subAdmins, filters }) {
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search by name or email..."
-                            className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         />
                         <button
                             type="submit"
-                            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
                         >
                             Search
                         </button>
@@ -84,14 +84,14 @@ export default function Index({ subAdmins, filters }) {
                                         <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{subAdmin.email}</td>
                                         <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{subAdmin.role?.display_name || 'N/A'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                                            <span className="inline-block px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full">
+                                            <span className="inline-block px-3 py-1 bg-primary-100 dark:bg-primary-900 text-primary-800 dark:text-primary-200 rounded-full">
                                                 {subAdmin.menus_count || 0} menus
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-sm flex gap-2">
                                             <Link
                                                 href={route('sub-admins.show', subAdmin.id)}
-                                                className="text-blue-600 hover:text-blue-900 dark:hover:text-blue-400"
+                                                className="text-primary-600 hover:text-primary-900 dark:hover:text-primary-400"
                                                 title="View"
                                             >
                                                 <EyeIcon className="w-5 h-5" />
@@ -127,7 +127,7 @@ export default function Index({ subAdmins, filters }) {
                                 href={link.url || '#'}
                                 className={`px-3 py-2 rounded-lg ${
                                     link.active
-                                        ? 'bg-blue-600 text-white'
+                                        ? 'bg-primary-600 text-white'
                                         : link.url
                                         ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'
                                         : 'text-gray-400 cursor-not-allowed'

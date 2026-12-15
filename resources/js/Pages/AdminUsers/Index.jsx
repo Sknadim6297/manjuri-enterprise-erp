@@ -56,7 +56,7 @@ export default function Index({ users, roles, filters }) {
                                     type="text"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"
+                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-primary-500 dark:focus:border-primary-600 focus:ring-primary-500 dark:focus:ring-primary-600 rounded-md shadow-sm"
                                     placeholder="Search by name or email..."
                                 />
                             </div>
@@ -68,7 +68,7 @@ export default function Index({ users, roles, filters }) {
                                     id="role"
                                     value={roleFilter}
                                     onChange={(e) => setRoleFilter(e.target.value)}
-                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"
+                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-primary-500 dark:focus:border-primary-600 focus:ring-primary-500 dark:focus:ring-primary-600 rounded-md shadow-sm"
                                 >
                                     <option value="">All Roles</option>
                                     {roles.map((role) => (
@@ -134,7 +134,7 @@ export default function Index({ users, roles, filters }) {
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <div className="flex items-center">
                                                     <div className="flex-shrink-0 h-10 w-10">
-                                                        <div className="h-10 w-10 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full flex items-center justify-center">
+                                                        <div className="h-10 w-10 bg-gradient-to-r from-primary-600 to-primary-800 rounded-full flex items-center justify-center">
                                                             <span className="text-sm font-medium text-white">
                                                                 {user.name.charAt(0).toUpperCase()}
                                                             </span>
@@ -176,7 +176,7 @@ export default function Index({ users, roles, filters }) {
                                                 <div className="flex items-center justify-end space-x-2">
                                                     <Link
                                                         href={route('admin-users.show', user.id)}
-                                                        className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                                                        className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300"
                                                         title="View"
                                                     >
                                                         <EyeIcon className="w-4 h-4" />
@@ -246,7 +246,7 @@ export default function Index({ users, roles, filters }) {
                                                     href={link.url || '#'}
                                                     className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
                                                         link.active
-                                                            ? 'z-10 bg-indigo-50 border-indigo-500 text-indigo-600'
+                                                            ? 'z-10 bg-primary-50 border-primary-500 text-primary-600'
                                                             : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
                                                     } ${
                                                         !link.url ? 'cursor-not-allowed opacity-50' : ''

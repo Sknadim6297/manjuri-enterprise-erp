@@ -223,7 +223,7 @@ export default function Show({ auth, stock, movements = [], flash }) {
                                                         </span>
                                                     )}
                                                     {movement.reference_type === 'invoice' && (
-                                                        <span className="bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-2 py-1 rounded inline-block">
+                                                        <span className="bg-primary-100 dark:bg-primary-900 text-primary-800 dark:text-primary-200 px-2 py-1 rounded inline-block">
                                                             Invoice #{movement.reference_id}
                                                         </span>
                                                     )}

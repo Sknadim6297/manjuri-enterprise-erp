@@ -10,7 +10,7 @@ export default function Show({ gstMaster }) {
                 <div className="mb-6 flex justify-between items-center">
                     <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{gstMaster.tax_name}</h1>
                     <div className="space-x-3">
-                        <Link href={route('gst-masters.edit', gstMaster.id)} className="text-blue-600">Edit</Link>
+                        <Link href={route('gst-masters.edit', gstMaster.id)} className="text-primary-600">Edit</Link>
                         <Link href={route('gst-masters.index')} className="text-primary-600">Back</Link>
                     </div>
                 </div>

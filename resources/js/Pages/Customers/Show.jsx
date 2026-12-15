@@ -35,7 +35,7 @@ export default function Show({ customer }) {
                         <div className="flex space-x-3">
                             <Link
                                 href={`${route('reports.ledger')}?party_type=customer&party_id=${customer.id}`}
-                                className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                             >
                                 Party Ledger
                             </Link>

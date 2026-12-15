@@ -94,8 +94,8 @@ const Toast = ({ toast, onRemove }) => {
                 };
             case 'info':
                 return {
-                    bg: 'bg-gradient-to-r from-blue-500/90 to-indigo-500/90',
-                    border: 'border-blue-300/50',
+                    bg: 'bg-gradient-to-r from-primary-500/90 to-primary-500/90',
+                    border: 'border-primary-300/50',
                     text: 'text-white',
                     icon: (
                         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -72,7 +72,7 @@ export default function Index({ units, flash, filters }) {
                                     </td>
                                     <td className="px-4 py-3 text-sm text-right space-x-2">
                                         <Link href={route('units.show', unit.id)} className="text-primary-600">View</Link>
-                                        <Link href={route('units.edit', unit.id)} className="text-blue-600">Edit</Link>
+                                        <Link href={route('units.edit', unit.id)} className="text-primary-600">Edit</Link>
                                         <button
                                             onClick={() => confirm(`Delete ${unit.name}?`) && router.delete(route('units.destroy', unit.id))}
                                             className="text-red-600"

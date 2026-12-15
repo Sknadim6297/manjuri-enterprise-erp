@@ -25,7 +25,7 @@ export default function Show({ log, flash }) {
             'created': 'bg-green-100 text-green-800',
             'updated': 'bg-primary-100 text-primary-800',
             'deleted': 'bg-red-100 text-red-800',
-            'login': 'bg-purple-100 text-purple-800',
+            'login': 'bg-primary-100 text-primary-800',
             'logout': 'bg-gray-100 text-gray-800',
             'viewed': 'bg-yellow-100 text-yellow-800',
         };
@@ -34,12 +34,12 @@ export default function Show({ log, flash }) {
 
     const getLogNameBadgeColor = (logName) => {
         const colors = {
-            'auth': 'bg-purple-100 text-purple-800',
+            'auth': 'bg-primary-100 text-primary-800',
             'admin': 'bg-red-100 text-red-800',
             'user': 'bg-primary-100 text-primary-800',
             'customer': 'bg-green-100 text-green-800',
             'vendor': 'bg-orange-100 text-orange-800',
-            'service': 'bg-indigo-100 text-indigo-800',
+            'service': 'bg-primary-100 text-primary-800',
         };
         return colors[logName] || 'bg-gray-100 text-gray-800';
     };

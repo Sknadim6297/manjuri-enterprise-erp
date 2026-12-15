@@ -79,7 +79,7 @@ export default function Show({ auth, purchaseBill, flash }) {
                                 {purchaseBill.vendor_id && (
                                     <Link
                                         href={`${route('reports.ledger')}?party_type=vendor&party_id=${purchaseBill.vendor_id}`}
-                                        className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                        className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                                     >
                                         Vendor Ledger
                                     </Link>
@@ -309,7 +309,7 @@ export default function Show({ auth, purchaseBill, flash }) {
                                                     href={`/storage/${attachment.path}`}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium"
+                                                    className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 text-sm font-medium"
                                                 >
                                                     View
                                                 </a>

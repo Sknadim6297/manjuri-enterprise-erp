@@ -196,7 +196,7 @@ export default function Show({ invoice, flash }) {
                         {!isCancelled && invoice.document_type !== 'credit_note' && (
                             <Link
                                 href={route('billing.edit', invoice.id)}
-                                className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                             >
                                 Edit
                             </Link>
@@ -212,7 +212,7 @@ export default function Show({ invoice, flash }) {
                         {invoice.document_type === 'credit_note' && (
                             <a
                                 href={route('billing.credit-note.download', invoice.id)}
-                                className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                             >
                                 Download Credit Note
                             </a>
@@ -232,7 +232,7 @@ export default function Show({ invoice, flash }) {
                         {invoice.customer_id && (
                             <Link
                                 href={`${route('reports.ledger')}?party_type=customer&party_id=${invoice.customer_id}`}
-                                className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                             >
                                 Party Ledger
                             </Link>

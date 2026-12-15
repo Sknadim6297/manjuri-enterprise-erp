@@ -263,7 +263,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
             'created': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
             'updated': 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200',
             'deleted': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
-            'login': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+            'login': 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200',
             'logout': 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
             'viewed': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
         };
@@ -273,7 +273,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
     const getLogNameBadgeColor = (logName) => {
         const colors = {
             // Authentication related
-            'auth': 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+            'auth': 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200',
             
             // User management
             'admin': 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
@@ -285,13 +285,13 @@ export default function Index({ logs, filters, logNames, events, users, flash })
             'customers': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
             'vendor': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
             'vendors': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200',
-            'service': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
-            'services': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
+            'service': 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200',
+            'services': 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200',
             
             // Purchase and billing
-            'purchase_bill': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
-            'purchase_bills': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
-            'purchase-bills': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
+            'purchase_bill': 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200',
+            'purchase_bills': 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200',
+            'purchase-bills': 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200',
             
             // Stock management
             'stock': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
@@ -306,7 +306,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
             
             // System
             'system': 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
-            'default': 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200',
+            'default': 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-200',
         };
         
         // Return specific color if found, otherwise return a default color for new log types
@@ -343,7 +343,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                         <div className="relative">
                             <button
                                 onClick={() => setShowExportDropdown(!showExportDropdown)}
-                                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+                                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
                             >
                                 <DocumentArrowDownIcon className="w-4 h-4 mr-2" />
                                 Export
@@ -392,13 +392,13 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                             placeholder="Search activity logs..."
                                             value={searchTerm}
                                             onChange={(e) => setSearchTerm(e.target.value)}
-                                            className="pl-10 block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 transition-colors duration-200"
+                                            className="pl-10 block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 transition-colors duration-200"
                                         />
                                     </div>
                                 </div>
                                 <button
                                     type="submit"
-                                    className="px-6 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    className="px-6 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 >
                                     Search
                                 </button>
@@ -412,7 +412,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                         <select
                                             value={logNameFilter}
                                             onChange={(e) => setLogNameFilter(e.target.value)}
-                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                         >
                                             <option value="">All Categories</option>
                                             {logNames.map((logName) => (
@@ -428,7 +428,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                         <select
                                             value={eventFilter}
                                             onChange={(e) => setEventFilter(e.target.value)}
-                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                         >
                                             <option value="">All Events</option>
                                             {events.map((event) => (
@@ -444,7 +444,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                         <select
                                             value={userFilter}
                                             onChange={(e) => setUserFilter(e.target.value)}
-                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                         >
                                             <option value="">All Users</option>
                                             {users.map((user) => (
@@ -461,7 +461,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                             type="date"
                                             value={dateFromFilter}
                                             onChange={(e) => setDateFromFilter(e.target.value)}
-                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                         />
                                     </div>
 
@@ -471,7 +471,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                             type="date"
                                             value={dateToFilter}
                                             onChange={(e) => setDateToFilter(e.target.value)}
-                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                            className="block w-full border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                         />
                                     </div>
 
@@ -502,7 +502,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                                 type="checkbox"
                                                 checked={selectAll}
                                                 onChange={handleSelectAll}
-                                                className="h-4 w-4 text-indigo-600 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 bg-white dark:bg-gray-700"
+                                                className="h-4 w-4 text-primary-600 border-gray-300 dark:border-gray-600 rounded focus:ring-primary-500 bg-white dark:bg-gray-700"
                                             />
                                         </th>
                                     )}
@@ -535,7 +535,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                                     type="checkbox"
                                                     checked={selectedLogs.includes(log.id)}
                                                     onChange={() => handleSelectLog(log.id)}
-                                                    className="h-4 w-4 text-indigo-600 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 bg-white dark:bg-gray-700"
+                                                    className="h-4 w-4 text-primary-600 border-gray-300 dark:border-gray-600 rounded focus:ring-primary-500 bg-white dark:bg-gray-700"
                                                 />
                                             </td>
                                         )}
@@ -573,7 +573,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                             <div className="flex items-center space-x-2">
                                                 <Link
                                                     href={route('activity-logs.show', log.id)}
-                                                    className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 inline-flex items-center transition-colors duration-200"
+                                                    className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 inline-flex items-center transition-colors duration-200"
                                                 >
                                                     <EyeIcon className="w-4 h-4 mr-1" />
                                                     View
@@ -626,7 +626,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                                     href={link.url || '#'}
                                                     className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
                                                         link.active
-                                                            ? 'z-10 bg-indigo-50 border-indigo-500 text-indigo-600'
+                                                            ? 'z-10 bg-primary-50 border-primary-500 text-primary-600'
                                                             : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
                                                     } ${index === 0 ? 'rounded-l-md' : ''} ${index === logs.links.length - 1 ? 'rounded-r-md' : ''}`}
                                                     dangerouslySetInnerHTML={{ __html: link.label }}
@@ -686,7 +686,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                     <div className="relative top-20 mx-auto p-5 border border-gray-200 dark:border-gray-700 w-96 shadow-lg rounded-md bg-white dark:bg-gray-800 transition-colors duration-200">
                         <div className="mt-3 text-center">
                             <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-primary-100 dark:bg-primary-900">
-                                <CheckIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                                <CheckIcon className="h-6 w-6 text-primary-600 dark:text-primary-400" />
                             </div>
                             <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-white mt-4 font-heading transition-colors duration-200">
                                 Enter OTP Code
@@ -700,7 +700,7 @@ export default function Index({ logs, filters, logNames, events, users, flash })
                                     value={otpCode}
                                     onChange={(e) => setOtpCode(e.target.value)}
                                     placeholder="Enter 6-digit OTP"
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-center text-lg tracking-widest bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
+                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center text-lg tracking-widest bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-200"
                                     maxLength="6"
                                     autoComplete="off"
                                 />

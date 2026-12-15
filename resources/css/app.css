@@ -22,6 +22,22 @@
     --primary-900: #07172a;
 }
 
+/* Theme-aligned form focus rings */
+@layer base {
+    input:not([type='checkbox']):not([type='radio']):focus,
+    select:focus,
+    textarea:focus {
+        --tw-ring-color: var(--primary-500);
+        border-color: var(--primary-500);
+    }
+
+    input[type='checkbox']:checked,
+    input[type='radio']:checked {
+        background-color: var(--primary-600);
+        border-color: var(--primary-600);
+    }
+}
+
 /* Google Fonts - Global Font Setup */
 @layer base {
     body {
@@ -130,10 +146,10 @@
 /* Pulse glow effect */
 @keyframes pulse-glow {
     0%, 100% {
-        box-shadow: 0 0 5px rgba(59, 130, 246, 0.5);
+        box-shadow: 0 0 5px rgba(47, 85, 148, 0.5);
     }
     50% {
-        box-shadow: 0 0 20px rgba(59, 130, 246, 0.8), 0 0 30px rgba(147, 51, 234, 0.6);
+        box-shadow: 0 0 20px rgba(47, 85, 148, 0.8), 0 0 30px rgba(27, 53, 85, 0.6);
     }
 }
 

@@ -109,7 +109,7 @@ export default function Create({ categories = [], gstMasters = [], flash }) {
             <Head title="Create Product" />
             <div className="p-6">
                 <div className="mb-6 flex items-center gap-4">
-                    <Link href={route('items.index')} className="text-blue-600">
+                    <Link href={route('items.index')} className="text-primary-600">
                         <ArrowLeftIcon className="w-6 h-6" />
                     </Link>
                     <div>

@@ -80,7 +80,7 @@ export default function Edit({ user, roles, permissions, flash }) {
                                     id="name"
                                     value={data.name}
                                     onChange={(e) => setData('name', e.target.value)}
-                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm ${
+                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm ${
                                         errors.name ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''
                                     }`}
                                     required
@@ -100,7 +100,7 @@ export default function Edit({ user, roles, permissions, flash }) {
                                     id="email"
                                     value={data.email}
                                     onChange={(e) => setData('email', e.target.value)}
-                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm ${
+                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm ${
                                         errors.email ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''
                                     }`}
                                     required
@@ -121,7 +121,7 @@ export default function Edit({ user, roles, permissions, flash }) {
                                     id="password"
                                     value={data.password}
                                     onChange={(e) => setData('password', e.target.value)}
-                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm ${
+                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm ${
                                         errors.password ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''
                                     }`}
                                 />
@@ -140,7 +140,7 @@ export default function Edit({ user, roles, permissions, flash }) {
                                     id="password_confirmation"
                                     value={data.password_confirmation}
                                     onChange={(e) => setData('password_confirmation', e.target.value)}
-                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm ${
+                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm ${
                                         errors.password_confirmation ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''
                                     }`}
                                 />
@@ -158,7 +158,7 @@ export default function Edit({ user, roles, permissions, flash }) {
                                     id="role_id"
                                     value={data.role_id}
                                     onChange={(e) => setData('role_id', e.target.value)}
-                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm ${
+                                    className={`mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm ${
                                         errors.role_id ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''
                                     }`}
                                     required
@@ -187,7 +187,7 @@ export default function Edit({ user, roles, permissions, flash }) {
                                             id={`permission-${permission.id}`}
                                             checked={selectedPermissions.includes(permission.id)}
                                             onChange={() => handlePermissionChange(permission.id)}
-                                            className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                            className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                                         />
                                         <div className="flex-1">
                                             <label htmlFor={`permission-${permission.id}`} className="text-sm font-medium text-gray-700 cursor-pointer">
@@ -219,7 +219,7 @@ export default function Edit({ user, roles, permissions, flash }) {
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+                                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
                             >
                                 {processing ? 'Updating...' : 'Update Admin User'}
                             </button>

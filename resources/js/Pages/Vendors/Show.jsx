@@ -52,7 +52,7 @@ export default function Show({ vendor, flash }) {
                         <div className="flex space-x-3">
                             <Link
                                 href={`${route('reports.ledger')}?party_type=vendor&party_id=${vendor.id}`}
-                                className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                             >
                                 Vendor Ledger
                             </Link>

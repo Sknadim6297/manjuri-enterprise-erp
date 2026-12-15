@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { route } from '@/utils/route';
+import { normalizeGstin, validatePartyGstin } from '@/utils/gstin';
 
 export default function Edit({ vendor, flash }) {
-    const { data, setData, put, processing, errors, reset } = useForm({
+    const { data, setData, put, processing, errors, transform } = useForm({
         name: vendor.name || '',
         email: vendor.email || '',
         mobile_number: vendor.mobile_number || '',
@@ -21,6 +22,12 @@ export default function Edit({ vendor, flash }) {
         opening_balance: String(vendor.opening_balance ?? 0),
         is_active: vendor.is_active ?? true
     });
+
+    transform((form) => ({
+        ...form,
+        gst_number: normalizeGstin(form.gst_number),
+        is_gst_registered: !!form.is_gst_registered,
+    }));
 
     // Show flash messages as toasts
     useEffect(() => {
@@ -40,6 +47,11 @@ export default function Edit({ vendor, flash }) {
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        const gstError = validatePartyGstin(data.gst_number, data.is_gst_registered);
+        if (gstError) {
+            window.showError?.(gstError);
+            return;
+        }
         put(route('vendors.update', vendor.id));
     };
 
@@ -94,7 +106,7 @@ export default function Edit({ vendor, flash }) {
                             </div>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="p-6">
+                        <form onSubmit={handleSubmit} className="p-6" noValidate>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             {/* Vendor Name */}
                             <div>
@@ -241,7 +253,12 @@ export default function Edit({ vendor, flash }) {
                             {/* GST Number */}
                             <div className="md:col-span-2">
                                 <label htmlFor="gst_number" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    GST Number <span className="text-gray-400 text-xs">(optional for unregistered)</span>
+                                    GSTIN
+                                    {data.is_gst_registered ? (
+                                        <span className="text-red-500 ml-1">*</span>
+                                    ) : (
+                                        <span className="text-gray-400 text-xs font-normal ml-1">(optional)</span>
+                                    )}
                                 </label>
                                 <input
                                     type="text"
@@ -249,10 +266,16 @@ export default function Edit({ vendor, flash }) {
                                     value={data.gst_number}
                                     onChange={(e) => setData('gst_number', e.target.value.toUpperCase())}
                                     className={`w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono ${errors.gst_number ? 'border-red-500' : ''}`}
-                                    placeholder="Enter 15-digit GST number (e.g., 22AAAAA0000A1Z5)"
+                                    placeholder={data.is_gst_registered ? 'Enter 15-character GSTIN (e.g., 22AAAAA0000A1Z5)' : 'Optional — leave blank if not GST registered'}
                                     maxLength="15"
+                                    aria-required={data.is_gst_registered}
                                 />
                                 {errors.gst_number && <p className="mt-1 text-sm text-red-600">{errors.gst_number}</p>}
+                                <p className="mt-1 text-xs text-gray-500">
+                                    {data.is_gst_registered
+                                        ? 'Required: valid 15-character GSTIN when GST Registered is checked.'
+                                        : 'Not required for unregistered vendors. If entered, must be a valid 15-character GSTIN.'}
+                                </p>
                             </div>
 
                             {/* Status */}

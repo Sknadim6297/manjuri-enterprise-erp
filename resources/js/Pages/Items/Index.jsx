@@ -38,7 +38,7 @@ export default function Index({     items, filters }) {
                         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Product Master</h1>
                         <p className="text-gray-600 dark:text-gray-400 mt-2">Manage all items for purchase and billing.</p>
                     </div>
-                    <Link href={route('items.create')} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    <Link href={route('items.create')} className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
                         <PlusIcon className="w-5 h-5" />
                         New Item
                     </Link>
@@ -69,7 +69,7 @@ export default function Index({     items, filters }) {
                                 <option value="inactive">Inactive</option>
                             </select>
                         </div>
-                        <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                        <button type="submit" className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
                             Search
                         </button>
                     </form>
@@ -112,10 +112,10 @@ export default function Index({     items, filters }) {
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-right text-sm space-x-2">
-                                            <Link href={route('items.show', item.id)} className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-900 dark:hover:text-blue-400">
+                                            <Link href={route('items.show', item.id)} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-900 dark:hover:text-primary-400">
                                                 <EyeIcon className="w-4 h-4" />
                                             </Link>
-                                            <Link href={route('items.edit', item.id)} className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-900 dark:hover:text-blue-400">
+                                            <Link href={route('items.edit', item.id)} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-900 dark:hover:text-primary-400">
                                                 <PencilIcon className="w-4 h-4" />
                                             </Link>
                                             <button onClick={() => handleDelete(item.id)} className="inline-flex items-center gap-1 text-red-600 hover:text-red-900 dark:hover:text-red-400">
@@ -145,7 +145,7 @@ export default function Index({     items, filters }) {
                                 as={link.url ? 'a' : 'span'}
                                 className={`px-3 py-1 rounded border ${
                                     link.active
-                                        ? 'bg-blue-600 text-white border-blue-600'
+                                        ? 'bg-primary-600 text-white border-primary-600'
                                         : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
                                 } ${
                                     !link.url ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''

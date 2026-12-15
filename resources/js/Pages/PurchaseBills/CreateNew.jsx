@@ -542,7 +542,7 @@
                                             value={data.po_date}
                                             onChange={(e) => setData('po_date', e.target.value)}
                                             required
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         />
                                         {errors.po_date && <div className="text-red-500 text-sm mt-1">{errors.po_date}</div>}
                                     </div>
@@ -556,7 +556,7 @@
                                             value={data.inv_cha_no}
                                             onChange={(e) => setData('inv_cha_no', e.target.value)}
                                             placeholder="Enter invoice/challan number"
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         />
                                         {errors.inv_cha_no && <div className="text-red-500 text-sm mt-1">{errors.inv_cha_no}</div>}
                                     </div>
@@ -569,7 +569,7 @@
                                             type="text"
                                             value={data.supplier_invoice_number}
                                             onChange={(e) => setData('supplier_invoice_number', e.target.value)}
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         />
                                         {errors.supplier_invoice_number && (
                                             <div className="text-red-500 text-sm mt-1">{errors.supplier_invoice_number}</div>
@@ -584,7 +584,7 @@
                                             type="date"
                                             value={data.supplier_invoice_date}
                                             onChange={(e) => setData('supplier_invoice_date', e.target.value)}
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         />
                                         {errors.supplier_invoice_date && (
                                             <div className="text-red-500 text-sm mt-1">{errors.supplier_invoice_date}</div>
@@ -599,7 +599,7 @@
                                             type="date"
                                             value={data.expected_delivery}
                                             onChange={(e) => setData('expected_delivery', e.target.value)}
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         />
                                     </div>
 
@@ -611,7 +611,7 @@
                                             value={data.vendor_id}
                                             onChange={(e) => handleVendorChange(e.target.value)}
                                             required
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         >
                                             <option value="">Select Vendor</option>
                                             {vendors.map(vendor => (
@@ -682,7 +682,7 @@
                                             onChange={(e) => setData('deliver_address', e.target.value)}
                                             rows={2}
                                             required
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         />
                                         {errors.deliver_address && <div className="text-red-500 text-sm mt-1">{errors.deliver_address}</div>}
                                     </div>
@@ -695,7 +695,7 @@
                                             type="file"
                                             multiple
                                             onChange={handleFileChange}
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         />
                                         {fileList.length > 0 && (
                                             <ul className="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -716,7 +716,7 @@
 
                                 <div className="overflow-x-auto">
                                     <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                                        <thead className="bg-blue-600 text-white">
+                                        <thead className="bg-primary-600 text-white">
                                             <tr>
                                                 <th className="px-4 py-3 text-left text-xs font-medium uppercase">Sl. No</th>
                                                 <th className="px-4 py-3 text-left text-xs font-medium uppercase min-w-56">Category *</th>
@@ -743,7 +743,7 @@
                                                                 value={item.category_id || ''}
                                                                 onChange={(e) => updateItem(index, 'category_id', e.target.value)}
                                                                 required
-                                                                className="w-56 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                                className="w-56 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                             >
                                                                 <option value="">Select Category</option>
                                                                 {categoryOptions.map((category) => (
@@ -763,7 +763,7 @@
                                                                             updateItem(index, 'item_picker_open', true);
                                                                             void refreshItems();
                                                                         }}
-                                                                        className="text-xs px-2 py-1 rounded border border-blue-300 text-blue-700 hover:bg-blue-50 dark:border-blue-500 dark:text-blue-300 dark:hover:bg-blue-900/20"
+                                                                        className="text-xs px-2 py-1 rounded border border-primary-300 text-primary-700 hover:bg-primary-50 dark:border-primary-500 dark:text-primary-300 dark:hover:bg-primary-900/20"
                                                                     >
                                                                         Change
                                                                     </button>
@@ -777,14 +777,14 @@
                                                                         onFocus={() => { void refreshItems(); }}
                                                                         placeholder="Search by code, name or rate"
                                                                         disabled={!item.category_id}
-                                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
+                                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
                                                                     />
                                                                     <select
                                                                         value={item.item_id}
                                                                         onChange={(e) => updateItem(index, 'item_id', e.target.value)}
                                                                         onFocus={() => { void refreshItems(); }}
                                                                         disabled={!item.category_id}
-                                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
+                                                                        className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
                                                                     >
                                                                         <option value="">{item.category_id ? 'Select Item' : 'Select category first'}</option>
                                                                         {getFilteredItemsForRow(item).map((itm) => (
@@ -813,7 +813,7 @@
                                                                 min="0"
                                                                 step="0.01"
                                                                 required
-                                                                className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                                className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                             />
                                                         </td>
                                                         <td className="px-4 py-3 min-w-36">
@@ -835,7 +835,7 @@
                                                                 min="0"
                                                                 max="100"
                                                                 step="0.01"
-                                                                className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                                className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                             />
                                                         </td>
                                                         <td className="px-4 py-3 min-w-24 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
@@ -924,7 +924,7 @@
                                     )}
                                 </div>
 
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-primary-50 dark:bg-primary-900/30 rounded-lg">
                                     <div>
                                         <p className="text-sm text-gray-600 dark:text-gray-400">Gross Amount</p>
                                         <p className="text-xl font-bold text-gray-900 dark:text-white">{formatCurrency(data.gross_amount)}</p>
@@ -937,9 +937,9 @@
                                         <p className="text-sm text-gray-600 dark:text-gray-400">TCS Amount</p>
                                         <p className="text-xl font-bold text-gray-900 dark:text-white">{formatCurrency(data.tcs_amount)}</p>
                                     </div>
-                                    <div className="border-l-2 border-blue-600 pl-4">
+                                    <div className="border-l-2 border-primary-600 pl-4">
                                         <p className="text-sm text-gray-600 dark:text-gray-400">Total Amount</p>
-                                        <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{formatCurrency(data.total)}</p>
+                                        <p className="text-2xl font-bold text-primary-600 dark:text-primary-400">{formatCurrency(data.total)}</p>
                                     </div>
                                 </div>
                             </div>
@@ -951,22 +951,22 @@
                                 <div className="space-y-4">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Terms</label>
-                                        <textarea value={data.terms} onChange={(e) => setData('terms', e.target.value)} rows="3" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                        <textarea value={data.terms} onChange={(e) => setData('terms', e.target.value)} rows="3" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Notes</label>
-                                        <textarea value={data.notes} onChange={(e) => setData('notes', e.target.value)} rows="3" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                        <textarea value={data.notes} onChange={(e) => setData('notes', e.target.value)} rows="3" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Reference</label>
-                                        <input type="text" value={data.reference} onChange={(e) => setData('reference', e.target.value)} placeholder="Optional reference" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                        <input type="text" value={data.reference} onChange={(e) => setData('reference', e.target.value)} placeholder="Optional reference" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                     </div>
                                 </div>
                             </div>
 
                             {/* Submit */}
                             <div className="flex gap-4">
-                                <button type="submit" disabled={processing} className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium">
+                                <button type="submit" disabled={processing} className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 font-medium">
                                     {processing ? 'Creating...' : 'Create Purchase Bill'}
                                 </button>
                                 <button type="button" onClick={() => router.visit(route('purchase-bills.index'))} className="px-6 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-medium">

@@ -151,7 +151,7 @@ export default function WebsiteSettings(props) {
                                     type="text"
                                     value={data.company_name}
                                     onChange={(e) => setData('company_name', e.target.value)}
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 />
                                 {errors.company_name && <p className="text-red-500 text-sm mt-1">{errors.company_name}</p>}
                             </div>
@@ -163,7 +163,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.company_village}
                                         onChange={(e) => setData('company_village', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                                 <div>
@@ -172,7 +172,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.company_post_office}
                                         onChange={(e) => setData('company_post_office', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                                 <div>
@@ -181,7 +181,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.company_district}
                                         onChange={(e) => setData('company_district', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                                 <div>
@@ -190,7 +190,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.company_pin}
                                         onChange={(e) => setData('company_pin', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                                 <div>
@@ -199,7 +199,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.company_state}
                                         onChange={(e) => setData('company_state', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                                 <div>
@@ -209,7 +209,7 @@ export default function WebsiteSettings(props) {
                                         value={data.company_state_code}
                                         onChange={(e) => setData('company_state_code', e.target.value)}
                                         maxLength={2}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                             </div>
@@ -220,7 +220,7 @@ export default function WebsiteSettings(props) {
                                     value={data.company_address}
                                     onChange={(e) => setData('company_address', e.target.value)}
                                     rows="3"
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 />
                                 {errors.company_address && <p className="text-red-500 text-sm mt-1">{errors.company_address}</p>}
                             </div>
@@ -231,7 +231,7 @@ export default function WebsiteSettings(props) {
                                     value={data.company_address_2}
                                     onChange={(e) => setData('company_address_2', e.target.value)}
                                     rows="2"
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 />
                                 {errors.company_address_2 && <p className="text-red-500 text-sm mt-1">{errors.company_address_2}</p>}
                             </div>
@@ -262,7 +262,7 @@ export default function WebsiteSettings(props) {
                                                     <button
                                                         type="button"
                                                         onClick={() => openEditAddressModal(index)}
-                                                        className="p-2 text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900 rounded-md transition"
+                                                        className="p-2 text-primary-600 hover:bg-primary-100 dark:hover:bg-primary-900 rounded-md transition"
                                                         title="Edit address"
                                                     >
                                                         <PencilIcon className="w-4 h-4" />
@@ -291,7 +291,7 @@ export default function WebsiteSettings(props) {
                                 <button
                                     type="button"
                                     onClick={openAddAddressModal}
-                                    className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition"
+                                    className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-md font-medium transition"
                                 >
                                     <PlusIcon className="w-5 h-5" />
                                     Add Address
@@ -309,7 +309,7 @@ export default function WebsiteSettings(props) {
                                         type="tel"
                                         value={data.company_phone_1}
                                         onChange={(e) => setData('company_phone_1', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                     {errors.company_phone_1 && <p className="text-red-500 text-sm mt-1">{errors.company_phone_1}</p>}
                                 </div>
@@ -320,7 +320,7 @@ export default function WebsiteSettings(props) {
                                         type="tel"
                                         value={data.company_phone_2}
                                         onChange={(e) => setData('company_phone_2', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                     {errors.company_phone_2 && <p className="text-red-500 text-sm mt-1">{errors.company_phone_2}</p>}
                                 </div>
@@ -331,7 +331,7 @@ export default function WebsiteSettings(props) {
                                         type="tel"
                                         value={data.company_phone_3}
                                         onChange={(e) => setData('company_phone_3', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                     {errors.company_phone_3 && <p className="text-red-500 text-sm mt-1">{errors.company_phone_3}</p>}
                                 </div>
@@ -344,7 +344,7 @@ export default function WebsiteSettings(props) {
                                     value={data.company_email}
                                     onChange={(e) => setData('company_email', e.target.value)}
                                     placeholder="company@example.com"
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 />
                                 {errors.company_email && <p className="text-red-500 text-sm mt-1">{errors.company_email}</p>}
                             </div>
@@ -356,7 +356,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.company_gstin}
                                         onChange={(e) => setData('company_gstin', e.target.value.toUpperCase())}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                     {errors.company_gstin && <p className="text-red-500 text-sm mt-1">{errors.company_gstin}</p>}
                                 </div>
@@ -366,7 +366,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.company_pan}
                                         onChange={(e) => setData('company_pan', e.target.value.toUpperCase())}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                             </div>
@@ -377,7 +377,7 @@ export default function WebsiteSettings(props) {
                                     value={data.company_declaration}
                                     onChange={(e) => setData('company_declaration', e.target.value)}
                                     rows="3"
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 />
                             </div>
 
@@ -388,7 +388,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.company_jurisdiction}
                                         onChange={(e) => setData('company_jurisdiction', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                                 <div>
@@ -397,7 +397,7 @@ export default function WebsiteSettings(props) {
                                         type="text"
                                         value={data.authorised_signatory_label}
                                         onChange={(e) => setData('authorised_signatory_label', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                             </div>
@@ -408,7 +408,7 @@ export default function WebsiteSettings(props) {
                                     type="checkbox"
                                     checked={!!data.use_text_branding}
                                     onChange={(e) => setData('use_text_branding', e.target.checked)}
-                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                    className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                                 />
                                 <label htmlFor="use_text_branding" className="text-sm text-gray-700 dark:text-gray-300">
                                     Use text-only branding (no logo on login / invoices)
@@ -422,7 +422,7 @@ export default function WebsiteSettings(props) {
                                     onChange={(e) => setData('invoice_certification_text', e.target.value)}
                                     rows="4"
                                     placeholder="e.g., SUBJECT TO EXCLUSIVE JURISDICTION AT HOWRAH&#10;We hereby certify that the amount indicated in this tax invoice represents the price actually charged by us..."
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 />
                                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                     This text will appear on all invoices before the signature section. Use this for certification, disclaimers, or legal statements.
@@ -436,7 +436,7 @@ export default function WebsiteSettings(props) {
                                     type="file"
                                     accept="image/*"
                                     onChange={handleLogoChange}
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 />
                                 {errors.company_logo && <p className="text-red-500 text-sm mt-1">{errors.company_logo}</p>}
 
@@ -496,7 +496,7 @@ export default function WebsiteSettings(props) {
                                         onChange={(e) => setEditingAddressText(e.target.value)}
                                         rows="4"
                                         placeholder="Enter the complete address..."
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                             </div>

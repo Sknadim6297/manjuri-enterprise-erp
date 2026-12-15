@@ -181,7 +181,7 @@ export default function Index({ categories, flash, filters }) {
                                                         </Link>
                                                         <Link
                                                             href={route('categories.edit', category.id)}
-                                                            className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                                                            className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300"
                                                         >
                                                             Edit
                                                         </Link>

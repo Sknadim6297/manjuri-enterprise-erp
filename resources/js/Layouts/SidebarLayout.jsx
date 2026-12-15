@@ -134,7 +134,8 @@ export default function SidebarLayout({ children }) {
                     </svg>
                 ),
                 current: route().current('sub-admins.*'),
-                superAdminOnly: true
+                superAdminOnly: true,
+                disabled: true
             },
             {
                 name: 'Log Book of User & Admin Activity',

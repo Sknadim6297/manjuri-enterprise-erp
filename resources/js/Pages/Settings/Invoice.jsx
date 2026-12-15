@@ -92,7 +92,7 @@ export default function InvoiceSettings(props) {
                                         value={data.invoice_number_format}
                                         onChange={(e) => setData('invoice_number_format', e.target.value)}
                                         placeholder="{n}/{fy}"
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Use {'{n}'} for sequence and {'{fy}'} for financial year.</p>
                                 </div>
@@ -103,7 +103,7 @@ export default function InvoiceSettings(props) {
                                         min={1}
                                         value={data.invoice_sequence_start}
                                         onChange={(e) => setData('invoice_sequence_start', parseInt(e.target.value, 10) || 1)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                 </div>
                             </div>
@@ -115,7 +115,7 @@ export default function InvoiceSettings(props) {
                                 value={data.payment_tc}
                                 onChange={(e) => setData('payment_tc', e.target.value)}
                                 rows="8"
-                                className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                             />
                             {errors.payment_tc && <p className="text-red-500 text-sm mt-1">{errors.payment_tc}</p>}
                         </div>
@@ -125,42 +125,42 @@ export default function InvoiceSettings(props) {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Payment Mode</label>
-                                    <input type="text" value={data.payment_mode} onChange={(e) => setData('payment_mode', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <input type="text" value={data.payment_mode} onChange={(e) => setData('payment_mode', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                                     {errors.payment_mode && <p className="text-red-500 text-sm mt-1">{errors.payment_mode}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Godown</label>
-                                    <input type="text" value={data.godown} onChange={(e) => setData('godown', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <input type="text" value={data.godown} onChange={(e) => setData('godown', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                                     {errors.godown && <p className="text-red-500 text-sm mt-1">{errors.godown}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Transport</label>
-                                    <input type="text" value={data.transport} onChange={(e) => setData('transport', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <input type="text" value={data.transport} onChange={(e) => setData('transport', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                                     {errors.transport && <p className="text-red-500 text-sm mt-1">{errors.transport}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bank Name</label>
-                                    <input type="text" value={data.bank} onChange={(e) => setData('bank', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <input type="text" value={data.bank} onChange={(e) => setData('bank', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                                     {errors.bank && <p className="text-red-500 text-sm mt-1">{errors.bank}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Account Number</label>
-                                    <input type="text" value={data.account_no} onChange={(e) => setData('account_no', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <input type="text" value={data.account_no} onChange={(e) => setData('account_no', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                                     {errors.account_no && <p className="text-red-500 text-sm mt-1">{errors.account_no}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">IFSC</label>
-                                    <input type="text" value={data.ifsc} onChange={(e) => setData('ifsc', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <input type="text" value={data.ifsc} onChange={(e) => setData('ifsc', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                                     {errors.ifsc && <p className="text-red-500 text-sm mt-1">{errors.ifsc}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Branch</label>
-                                    <input type="text" value={data.branch} onChange={(e) => setData('branch', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <input type="text" value={data.branch} onChange={(e) => setData('branch', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                                     {errors.branch && <p className="text-red-500 text-sm mt-1">{errors.branch}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Account Type</label>
-                                    <input type="text" value={data.account_type} onChange={(e) => setData('account_type', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <input type="text" value={data.account_type} onChange={(e) => setData('account_type', e.target.value)} className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500" />
                                     {errors.account_type && <p className="text-red-500 text-sm mt-1">{errors.account_type}</p>}
                                 </div>
                             </div>
@@ -172,7 +172,7 @@ export default function InvoiceSettings(props) {
                                 type="file"
                                 accept="image/*"
                                 onChange={(e) => setData('invoice_logo', e.target.files?.[0] || null)}
-                                className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                             />
                             {errors.invoice_logo && <p className="text-red-500 text-sm mt-1">{errors.invoice_logo}</p>}
 

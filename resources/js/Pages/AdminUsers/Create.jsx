@@ -80,7 +80,7 @@ export default function Create({ roles, permissions, flash }) {
                                     id="name"
                                     type="text"
                                     value={data.name}
-                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"
+                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-primary-500 dark:focus:border-primary-600 focus:ring-primary-500 dark:focus:ring-primary-600 rounded-md shadow-sm"
                                     onChange={(e) => setData('name', e.target.value)}
                                     required
                                 />
@@ -96,7 +96,7 @@ export default function Create({ roles, permissions, flash }) {
                                     id="email"
                                     type="email"
                                     value={data.email}
-                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"
+                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-primary-500 dark:focus:border-primary-600 focus:ring-primary-500 dark:focus:ring-primary-600 rounded-md shadow-sm"
                                     onChange={(e) => setData('email', e.target.value)}
                                     required
                                 />
@@ -112,7 +112,7 @@ export default function Create({ roles, permissions, flash }) {
                                     id="password"
                                     type="password"
                                     value={data.password}
-                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"
+                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-primary-500 dark:focus:border-primary-600 focus:ring-primary-500 dark:focus:ring-primary-600 rounded-md shadow-sm"
                                     onChange={(e) => setData('password', e.target.value)}
                                     required
                                 />
@@ -128,7 +128,7 @@ export default function Create({ roles, permissions, flash }) {
                                     id="password_confirmation"
                                     type="password"
                                     value={data.password_confirmation}
-                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"
+                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-primary-500 dark:focus:border-primary-600 focus:ring-primary-500 dark:focus:ring-primary-600 rounded-md shadow-sm"
                                     onChange={(e) => setData('password_confirmation', e.target.value)}
                                     required
                                 />
@@ -143,7 +143,7 @@ export default function Create({ roles, permissions, flash }) {
                                 <select
                                     id="role_id"
                                     value={data.role_id}
-                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm"
+                                    className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-primary-500 dark:focus:border-primary-600 focus:ring-primary-500 dark:focus:ring-primary-600 rounded-md shadow-sm"
                                     onChange={(e) => setData('role_id', e.target.value)}
                                     required
                                 >
@@ -172,7 +172,7 @@ export default function Create({ roles, permissions, flash }) {
                                                 type="checkbox"
                                                 checked={selectedPermissions.includes(permission.id)}
                                                 onChange={() => handlePermissionChange(permission.id)}
-                                                className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                                                className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
                                             />
                                             <label 
                                                 htmlFor={`permission-${permission.id}`} 

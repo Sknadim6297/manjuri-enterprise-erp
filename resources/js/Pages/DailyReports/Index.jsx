@@ -215,7 +215,7 @@ export default function Index({ report, filters }) {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         <p className="text-sm text-gray-600 dark:text-gray-300">Total Purchase</p>
-                        <p className="text-2xl font-bold text-indigo-400">{formatCurrency(report?.purchase?.total_amount)}</p>
+                        <p className="text-2xl font-bold text-primary-400">{formatCurrency(report?.purchase?.total_amount)}</p>
                         <p className="text-xs text-gray-500 dark:text-gray-400">Bills: {report?.purchase?.count || 0}</p>
                     </div>
                     <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 shadow-sm">
@@ -232,7 +232,7 @@ export default function Index({ report, filters }) {
                     </div>
                     <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         <p className="text-sm text-gray-600 dark:text-gray-300">Total Payments</p>
-                        <p className="text-2xl font-bold text-blue-400">{formatCurrency(report?.payments?.total_amount)}</p>
+                        <p className="text-2xl font-bold text-primary-400">{formatCurrency(report?.payments?.total_amount)}</p>
                         <p className="text-xs text-gray-500 dark:text-gray-400">Payments: {report?.payments?.count || 0}</p>
                     </div>
                 </div>

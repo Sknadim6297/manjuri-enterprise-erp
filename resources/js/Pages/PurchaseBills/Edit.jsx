@@ -486,13 +486,13 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">PO Date *</label>
-                                    <input type="date" value={data.po_date} onChange={(e) => setData('po_date', e.target.value)} required className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    <input type="date" value={data.po_date} onChange={(e) => setData('po_date', e.target.value)} required className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                     {errors.po_date && <div className="text-red-500 text-sm mt-1">{errors.po_date}</div>}
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Status</label>
-                                    <select value={data.status} onChange={(e) => setData('status', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                                    <select value={data.status} onChange={(e) => setData('status', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
                                         {statusOptions.map((option) => (
                                             <option key={option.value} value={option.value}>{option.label}</option>
                                         ))}
@@ -502,7 +502,7 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vendor *</label>
-                                    <select value={data.vendor_id} onChange={(e) => handleVendorChange(e.target.value)} required className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                                    <select value={data.vendor_id} onChange={(e) => handleVendorChange(e.target.value)} required className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
                                         <option value="">Select Vendor</option>
                                         {vendors.map((vendor) => (
                                             <option key={vendor.id} value={vendor.id}>{vendor.name}</option>
@@ -513,7 +513,7 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">INV/CHA No.</label>
-                                    <input type="text" value={data.inv_cha_no} onChange={(e) => setData('inv_cha_no', e.target.value)} placeholder="Enter invoice/challan number" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    <input type="text" value={data.inv_cha_no} onChange={(e) => setData('inv_cha_no', e.target.value)} placeholder="Enter invoice/challan number" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                     {errors.inv_cha_no && <div className="text-red-500 text-sm mt-1">{errors.inv_cha_no}</div>}
                                 </div>
 
@@ -524,13 +524,13 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Delivery Address *</label>
-                                    <textarea value={data.deliver_address} onChange={(e) => setData('deliver_address', e.target.value)} rows={2} required className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    <textarea value={data.deliver_address} onChange={(e) => setData('deliver_address', e.target.value)} rows={2} required className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                     {errors.deliver_address && <div className="text-red-500 text-sm mt-1">{errors.deliver_address}</div>}
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Expected Delivery Date</label>
-                                    <input type="date" value={data.expected_delivery} onChange={(e) => setData('expected_delivery', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    <input type="date" value={data.expected_delivery} onChange={(e) => setData('expected_delivery', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                 </div>
                             </div>
 
@@ -560,7 +560,7 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
 
                             <div className="overflow-x-auto">
                                 <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                                    <thead className="bg-blue-600 text-white">
+                                    <thead className="bg-primary-600 text-white">
                                         <tr>
                                             <th className="px-4 py-3 text-left text-xs font-medium uppercase">Sl. No</th>
                                             <th className="px-4 py-3 text-left text-xs font-medium uppercase min-w-56">Category *</th>
@@ -587,7 +587,7 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                                                             value={item.category_id || ''}
                                                             onChange={(e) => updateItem(index, 'category_id', e.target.value)}
                                                             required
-                                                            className="w-56 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                                                            className="w-56 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
                                                         >
                                                             <option value="">Select Category</option>
                                                             {categoryOptions.map((category) => (
@@ -607,7 +607,7 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                                                                         updateItem(index, 'item_picker_open', true);
                                                                         void refreshItems();
                                                                     }}
-                                                                    className="text-xs px-2 py-1 rounded border border-blue-300 text-blue-700 hover:bg-blue-50 dark:border-blue-500 dark:text-blue-300 dark:hover:bg-blue-900/20"
+                                                                    className="text-xs px-2 py-1 rounded border border-primary-300 text-primary-700 hover:bg-primary-50 dark:border-primary-500 dark:text-primary-300 dark:hover:bg-primary-900/20"
                                                                 >
                                                                     Change
                                                                 </button>
@@ -621,14 +621,14 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                                                                     onFocus={() => { void refreshItems(); }}
                                                                     placeholder="Search by code, name or rate"
                                                                     disabled={!item.category_id}
-                                                                    className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
+                                                                    className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
                                                                 />
                                                                 <select
                                                                     value={item.item_id}
                                                                     onChange={(e) => updateItem(index, 'item_id', e.target.value)}
                                                                     onFocus={() => { void refreshItems(); }}
                                                                     disabled={!item.category_id}
-                                                                    className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
+                                                                    className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
                                                                 >
                                                                     <option value="">{item.category_id ? 'Select Item' : 'Select category first'}</option>
                                                                     {getFilteredItemsForRow(item).map((itm) => (
@@ -648,13 +648,13 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                                                     </td>
                                                     <td className="px-4 py-3 min-w-32 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">{selectedItem?.unit_type || '-'}</td>
                                                     <td className="px-4 py-3 min-w-32">
-                                                        <input type="number" value={item.quantity} onChange={(e) => updateItem(index, 'quantity', e.target.value)} min="0" step="0.01" required className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm" />
+                                                        <input type="number" value={item.quantity} onChange={(e) => updateItem(index, 'quantity', e.target.value)} min="0" step="0.01" required className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm" />
                                                     </td>
                                                     <td className="px-4 py-3 min-w-36">
                                                         <input type="number" value={item.unit_price} min="0" step="0.01" required readOnly className="w-32 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white text-sm" />
                                                     </td>
                                                     <td className="px-4 py-3 min-w-32">
-                                                        <input type="number" value={item.discount_percentage} onChange={(e) => updateItem(index, 'discount_percentage', e.target.value)} min="0" max="100" step="0.01" className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm" />
+                                                        <input type="number" value={item.discount_percentage} onChange={(e) => updateItem(index, 'discount_percentage', e.target.value)} min="0" max="100" step="0.01" className="w-28 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm" />
                                                     </td>
                                                     <td className="px-4 py-3 min-w-24 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">{item.gst_percentage}%</td>
                                                     <td className="px-4 py-3 min-w-36 text-sm font-medium text-gray-900 dark:text-white whitespace-nowrap">{formatCurrency(item.amount)}</td>
@@ -713,21 +713,21 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                             <div className="space-y-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Terms & Conditions</label>
-                                    <textarea value={data.terms} onChange={(e) => setData('terms', e.target.value)} rows="3" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    <textarea value={data.terms} onChange={(e) => setData('terms', e.target.value)} rows="3" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Customer Notes</label>
-                                    <textarea value={data.notes} onChange={(e) => setData('notes', e.target.value)} rows="3" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    <textarea value={data.notes} onChange={(e) => setData('notes', e.target.value)} rows="3" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Reference #</label>
-                                    <input type="text" value={data.reference} onChange={(e) => setData('reference', e.target.value)} placeholder="Optional reference" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    <input type="text" value={data.reference} onChange={(e) => setData('reference', e.target.value)} placeholder="Optional reference" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                 </div>
                             </div>
                         </div>
 
                         <div className="flex gap-4">
-                            <button type="submit" disabled={processing} className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium">
+                            <button type="submit" disabled={processing} className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 font-medium">
                                 {processing ? 'Updating...' : 'Update Purchase Bill'}
                             </button>
                             <button type="button" onClick={() => router.visit(route('purchase-bills.index'))} className="px-6 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-medium">

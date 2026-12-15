@@ -122,7 +122,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.company_name}
                                         onChange={(e) => setData('company_name', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="e.g., MANJURI ENTERPRISE"
                                     />
                                     {errors.company_name && (
@@ -137,7 +137,7 @@ export default function SettingsIndex(props) {
                                             type="text"
                                             value={data.company_village}
                                             onChange={(e) => setData('company_village', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                     <div>
@@ -146,7 +146,7 @@ export default function SettingsIndex(props) {
                                             type="text"
                                             value={data.company_post_office}
                                             onChange={(e) => setData('company_post_office', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                     <div>
@@ -155,7 +155,7 @@ export default function SettingsIndex(props) {
                                             type="text"
                                             value={data.company_district}
                                             onChange={(e) => setData('company_district', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                     <div>
@@ -164,7 +164,7 @@ export default function SettingsIndex(props) {
                                             type="text"
                                             value={data.company_pin}
                                             onChange={(e) => setData('company_pin', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                     <div>
@@ -173,7 +173,7 @@ export default function SettingsIndex(props) {
                                             type="text"
                                             value={data.company_state}
                                             onChange={(e) => setData('company_state', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                     <div>
@@ -183,7 +183,7 @@ export default function SettingsIndex(props) {
                                             value={data.company_state_code}
                                             onChange={(e) => setData('company_state_code', e.target.value)}
                                             maxLength={2}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                 </div>
@@ -196,7 +196,7 @@ export default function SettingsIndex(props) {
                                         value={data.company_address}
                                         onChange={(e) => setData('company_address', e.target.value)}
                                         rows="3"
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                     {errors.company_address && (
                                         <p className="text-red-500 text-sm mt-1">{errors.company_address}</p>
@@ -210,7 +210,7 @@ export default function SettingsIndex(props) {
                                             type="email"
                                             value={data.company_email}
                                             onChange={(e) => setData('company_email', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                     <div>
@@ -219,7 +219,7 @@ export default function SettingsIndex(props) {
                                             type="text"
                                             value={data.company_gstin}
                                             onChange={(e) => setData('company_gstin', e.target.value.toUpperCase())}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         />
                                     </div>
                                 </div>
@@ -233,7 +233,7 @@ export default function SettingsIndex(props) {
                                             type="tel"
                                             value={data.company_phone_1}
                                             onChange={(e) => setData('company_phone_1', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                             placeholder="e.g., "
                                         />
                                         {errors.company_phone_1 && (
@@ -249,7 +249,7 @@ export default function SettingsIndex(props) {
                                             type="tel"
                                             value={data.company_phone_2}
                                             onChange={(e) => setData('company_phone_2', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                             placeholder="e.g., "
                                         />
                                         {errors.company_phone_2 && (
@@ -265,7 +265,7 @@ export default function SettingsIndex(props) {
                                             type="tel"
                                             value={data.company_phone_3}
                                             onChange={(e) => setData('company_phone_3', e.target.value)}
-                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                             placeholder="e.g., "
                                         />
                                         {errors.company_phone_3 && (
@@ -285,7 +285,7 @@ export default function SettingsIndex(props) {
                                         type="file"
                                         accept="image/*"
                                         onChange={(e) => setData('company_logo', e.target.files?.[0] || null)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />
                                     {errors.company_logo && (
                                         <p className="text-red-500 text-sm mt-1">{errors.company_logo}</p>
@@ -338,7 +338,7 @@ export default function SettingsIndex(props) {
                                     value={data.payment_tc}
                                     onChange={(e) => setData('payment_tc', e.target.value)}
                                     rows="8"
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     placeholder="Enter payment terms and conditions..."
                                 />
                                 {errors.payment_tc && (
@@ -365,7 +365,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.payment_mode}
                                         onChange={(e) => setData('payment_mode', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="e.g., CREDIT"
                                     />
                                     {errors.payment_mode && (
@@ -381,7 +381,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.godown}
                                         onChange={(e) => setData('godown', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="e.g., "
                                     />
                                     {errors.godown && (
@@ -397,7 +397,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.transport}
                                         onChange={(e) => setData('transport', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="e.g., "
                                     />
                                     {errors.transport && (
@@ -413,7 +413,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.bank}
                                         onChange={(e) => setData('bank', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="Bank name"
                                     />
                                     {errors.bank && (
@@ -429,7 +429,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.account_no}
                                         onChange={(e) => setData('account_no', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="Account number"
                                     />
                                     {errors.account_no && (
@@ -445,7 +445,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.ifsc}
                                         onChange={(e) => setData('ifsc', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="IFSC code"
                                     />
                                     {errors.ifsc && (
@@ -461,7 +461,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.branch}
                                         onChange={(e) => setData('branch', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="Branch name"
                                     />
                                     {errors.branch && (
@@ -477,7 +477,7 @@ export default function SettingsIndex(props) {
                                         type="text"
                                         value={data.account_type}
                                         onChange={(e) => setData('account_type', e.target.value)}
-                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                         placeholder="e.g., "
                                     />
                                     {errors.account_type && (
@@ -499,7 +499,7 @@ export default function SettingsIndex(props) {
                                     type="file"
                                     accept="image/*"
                                     onChange={(e) => setData('invoice_logo', e.target.files?.[0] || null)}
-                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                 />
                                 {errors.invoice_logo && (
                                     <p className="text-red-500 text-sm mt-1">{errors.invoice_logo}</p>

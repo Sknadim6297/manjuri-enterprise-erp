@@ -9,7 +9,7 @@ export default function Show({ item }) {
             <Head title={`Item - ${item.name}`} />
             <div className="p-6">
                 <div className="mb-6 flex items-center gap-4">
-                    <Link href={route('items.index')} className="text-blue-600 hover:text-blue-900 dark:hover:text-blue-400">
+                    <Link href={route('items.index')} className="text-primary-600 hover:text-primary-900 dark:hover:text-primary-400">
                         <ArrowLeftIcon className="w-6 h-6" />
                     </Link>
                     <div>
@@ -71,7 +71,7 @@ export default function Show({ item }) {
                             </div>
 
                             <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                                <Link href={route('items.edit', item.id)} className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                                <Link href={route('items.edit', item.id)} className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
                                     <PencilIcon className="w-4 h-4" />
                                     Edit Item
                                 </Link>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Vendor;
+use App\Support\GstinRules;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -57,7 +58,11 @@ class VendorController extends Controller
      */
     public function store(Request $request)
     {
-        $request->validate([
+        $request->merge([
+            'gst_number' => GstinRules::normalize($request->input('gst_number')),
+        ]);
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'mobile_number' => 'required|string|max:10',
@@ -69,28 +74,28 @@ class VendorController extends Controller
             'state_code' => 'nullable|string|max:4',
             'alternate_mobile' => 'nullable|string|max:10',
             'supply_of_goods' => 'required|string|max:255',
-            'gst_number' => 'nullable|string|size:15',
+            'gst_number' => GstinRules::forParty($request),
             'is_gst_registered' => 'boolean',
             'opening_balance' => 'nullable|numeric',
-            'is_active' => 'boolean'
-        ]);
+            'is_active' => 'boolean',
+        ], GstinRules::messages());
 
         Vendor::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'mobile_number' => $request->mobile_number,
-            'address' => $request->address,
-            'shipping_address' => $request->shipping_address,
-            'pincode' => $request->pincode,
-            'location' => $request->location,
-            'state' => $request->state,
-            'state_code' => $request->state_code,
-            'alternate_mobile' => $request->alternate_mobile,
-            'supply_of_goods' => $request->supply_of_goods,
-            'gst_number' => $request->gst_number,
+            'name' => $validated['name'],
+            'email' => $validated['email'] ?? null,
+            'mobile_number' => $validated['mobile_number'],
+            'address' => $validated['address'],
+            'shipping_address' => $validated['shipping_address'] ?? null,
+            'pincode' => $validated['pincode'],
+            'location' => $validated['location'],
+            'state' => $validated['state'] ?? null,
+            'state_code' => $validated['state_code'] ?? null,
+            'alternate_mobile' => $validated['alternate_mobile'] ?? null,
+            'supply_of_goods' => $validated['supply_of_goods'],
+            'gst_number' => $validated['gst_number'] ?? null,
             'is_gst_registered' => $request->boolean('is_gst_registered'),
-            'opening_balance' => $request->opening_balance ?? 0,
-            'is_active' => $request->is_active ?? true
+            'opening_balance' => $validated['opening_balance'] ?? 0,
+            'is_active' => $request->boolean('is_active', true),
         ]);
 
         return redirect()->route('vendors.index')
@@ -122,7 +127,11 @@ class VendorController extends Controller
      */
     public function update(Request $request, Vendor $vendor)
     {
-        $request->validate([
+        $request->merge([
+            'gst_number' => GstinRules::normalize($request->input('gst_number')),
+        ]);
+
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'mobile_number' => 'required|string|max:10',
@@ -134,28 +143,28 @@ class VendorController extends Controller
             'state_code' => 'nullable|string|max:4',
             'alternate_mobile' => 'nullable|string|max:10',
             'supply_of_goods' => 'required|string|max:255',
-            'gst_number' => 'nullable|string|size:15',
+            'gst_number' => GstinRules::forParty($request),
             'is_gst_registered' => 'boolean',
             'opening_balance' => 'nullable|numeric',
-            'is_active' => 'boolean'
-        ]);
+            'is_active' => 'boolean',
+        ], GstinRules::messages());
 
         $vendor->update([
-            'name' => $request->name,
-            'email' => $request->email,
-            'mobile_number' => $request->mobile_number,
-            'address' => $request->address,
-            'shipping_address' => $request->shipping_address,
-            'pincode' => $request->pincode,
-            'location' => $request->location,
-            'state' => $request->state,
-            'state_code' => $request->state_code,
-            'alternate_mobile' => $request->alternate_mobile,
-            'supply_of_goods' => $request->supply_of_goods,
-            'gst_number' => $request->gst_number,
+            'name' => $validated['name'],
+            'email' => $validated['email'] ?? null,
+            'mobile_number' => $validated['mobile_number'],
+            'address' => $validated['address'],
+            'shipping_address' => $validated['shipping_address'] ?? null,
+            'pincode' => $validated['pincode'],
+            'location' => $validated['location'],
+            'state' => $validated['state'] ?? null,
+            'state_code' => $validated['state_code'] ?? null,
+            'alternate_mobile' => $validated['alternate_mobile'] ?? null,
+            'supply_of_goods' => $validated['supply_of_goods'],
+            'gst_number' => $validated['gst_number'] ?? null,
             'is_gst_registered' => $request->boolean('is_gst_registered'),
-            'opening_balance' => $request->opening_balance ?? 0,
-            'is_active' => $request->is_active ?? true
+            'opening_balance' => $validated['opening_balance'] ?? 0,
+            'is_active' => $request->boolean('is_active', true),
         ]);
 
         return redirect()->route('vendors.index')

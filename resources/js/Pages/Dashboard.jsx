@@ -69,7 +69,7 @@ export default function Dashboard({
                     </div>
                     <div className="flex gap-2">
                         <Link href={route('billing.create')} className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium">New Sale</Link>
-                        <Link href={route('purchase-bills.create')} className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 text-sm font-medium">New Purchase</Link>
+                        <Link href={route('purchase-bills.create')} className="px-4 py-2 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 text-sm font-medium">New Purchase</Link>
                         <Link href={route('reports.index')} className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm">Reports</Link>
                     </div>
                 </div>
@@ -92,7 +92,7 @@ export default function Dashboard({
                         <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700" />
                     </div>
                     <div className="flex items-end">
-                        <button type="submit" className="px-4 py-2 bg-gray-900 dark:bg-primary-600 text-white rounded-lg">Apply</button>
+                        <button type="submit" className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg">Apply</button>
                     </div>
                 </form>
 
@@ -115,7 +115,7 @@ export default function Dashboard({
                             </div>
                             <div>
                                 <p className="text-xs text-gray-500 mb-1">Purchases</p>
-                                <MiniBarChart data={monthly} valueKey="purchases" colorClass="bg-purple-500" />
+                                <MiniBarChart data={monthly} valueKey="purchases" colorClass="bg-secondary-500" />
                             </div>
                         </div>
                     </div>
@@ -125,7 +125,7 @@ export default function Dashboard({
                     </div>
                     <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
                         <h2 className="font-semibold text-gray-900 dark:text-white mb-2">Category-wise Purchase</h2>
-                        <MiniBarChart data={charts.category_purchases || []} valueKey="amount" colorClass="bg-orange-500" />
+                        <MiniBarChart data={charts.category_purchases || []} valueKey="amount" colorClass="bg-secondary-500" />
                     </div>
                     <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
                         <h2 className="font-semibold text-gray-900 dark:text-white mb-2">Feed / Fish / Badam Stock</h2>

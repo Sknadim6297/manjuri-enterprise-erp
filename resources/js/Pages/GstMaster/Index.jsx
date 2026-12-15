@@ -85,7 +85,7 @@ export default function Index({ gstMasters, flash, filters, classifications = []
                                     </td>
                                     <td className="px-4 py-3 text-sm text-right space-x-2">
                                         <Link href={route('gst-masters.show', row.id)} className="text-primary-600">View</Link>
-                                        <Link href={route('gst-masters.edit', row.id)} className="text-blue-600">Edit</Link>
+                                        <Link href={route('gst-masters.edit', row.id)} className="text-primary-600">Edit</Link>
                                         <button
                                             onClick={() => confirm('Delete this GST master?') && router.delete(route('gst-masters.destroy', row.id))}
                                             className="text-red-600"

@@ -35,7 +35,7 @@ export default function UpdateProfileInformation({ mustVerifyEmail, status, clas
                             </div>
                             <TextInput
                                 id="name"
-                                className="pl-10 block w-full border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200"
+                                className="pl-10 block w-full border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition duration-200"
                                 value={data.name}
                                 onChange={(e) => setData('name', e.target.value)}
                                 required
@@ -60,7 +60,7 @@ export default function UpdateProfileInformation({ mustVerifyEmail, status, clas
                             <TextInput
                                 id="email"
                                 type="email"
-                                className="pl-10 block w-full border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200"
+                                className="pl-10 block w-full border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition duration-200"
                                 value={data.email}
                                 onChange={(e) => setData('email', e.target.value)}
                                 required
