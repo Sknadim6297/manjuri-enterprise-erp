@@ -14,15 +14,15 @@ export default function WebsiteSettings(props) {
     const [savedAddresses, setSavedAddresses] = useState([]);
 
     const { data, setData, post, processing, errors, reset, transform } = useForm({
-        company_name: props.company_name || 'SAYAN SITA BUILDERS',
-        company_address: props.company_address || 'Chalitapara, Ajodhya, Shyampur, Howrah - 711312',
+        company_name: props.company_name || 'MANJURI ENTERPRISE',
+        company_address: props.company_address || '',
         company_address_2: props.company_address_2 || '',
         company_addresses: props.company_addresses || '',
-        company_phone_1: props.company_phone_1 || '6289249399',
-        company_phone_2: props.company_phone_2 || '9609142692',
-        company_phone_3: props.company_phone_3 || '9732771768',
+        company_phone_1: props.company_phone_1 || '',
+        company_phone_2: props.company_phone_2 || '',
+        company_phone_3: props.company_phone_3 || '',
         company_email: props.company_email || '',
-        company_gstin: props.company_gstin || '19DJZPM9953H1ZZ',
+        company_gstin: props.company_gstin || '',
         invoice_certification_text: props.invoice_certification_text || '',
         company_logo: null,
     });
@@ -286,7 +286,7 @@ export default function WebsiteSettings(props) {
                                     type="text"
                                     value={data.company_gstin}
                                     onChange={(e) => setData('company_gstin', e.target.value.toUpperCase())}
-                                    placeholder="19DJZPM9953H1ZZ"
+                                    placeholder=""
                                     className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
                                 {errors.company_gstin && <p className="text-red-500 text-sm mt-1">{errors.company_gstin}</p>}

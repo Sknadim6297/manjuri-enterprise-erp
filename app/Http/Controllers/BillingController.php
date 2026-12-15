@@ -760,23 +760,23 @@ class BillingController extends Controller
 			'invoice_discount_percent' => $invoiceDiscountPercent,
 			'buyer_logo' => $billing->buyer_logo ?? null,
 			'invoice_logo' => Setting::getValue('invoice_logo', ''),
-			'company_name' => Setting::getValue('company_name', 'SAYAN SITA BUILDERS'),
-			'company_address' => $billing->selected_company_address ?: Setting::getValue('company_address', 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312'),
+			'company_name' => Setting::getValue('company_name', 'MANJURI ENTERPRISE'),
+			'company_address' => $billing->selected_company_address ?: Setting::getValue('company_address', ''),
 			'company_address_2' => '',
-			'company_phone_1' => Setting::getValue('company_phone_1', '6289249399'),
-			'company_phone_2' => Setting::getValue('company_phone_2', '9609142692'),
-			'company_phone_3' => Setting::getValue('company_phone_3', '9732771768'),
+			'company_phone_1' => Setting::getValue('company_phone_1', ''),
+			'company_phone_2' => Setting::getValue('company_phone_2', ''),
+			'company_phone_3' => Setting::getValue('company_phone_3', ''),
 			'company_email' => Setting::getValue('company_email', ''),
-			'company_gstin' => Setting::getValue('company_gstin', '19DJZPM9953H1ZZ'),
+			'company_gstin' => Setting::getValue('company_gstin', ''),
 			'payment_tc' => Setting::getValue('payment_terms_conditions', 'Billing date: From 5 days between payment. Late payment charges apply as below: After 7 days — 1% Debit Note. After 14 days — 2% Debit Note. After 20 days — 2.5% Debit Note. After 24 days — 2.7% Debit Note. After 30 days — 3% Debit Note. After 2 months — 4% Debit Note. After 3 months — 4.5% Debit Note. Interest @18% p.a. if not paid within 5 days. Any dispute regarding quality/quantity must be raised within 5 days of supply. No claim afterward.'),
 			'payment_mode' => Setting::getValue('payment_mode', 'CREDIT'),
-			'godown' => Setting::getValue('godown', 'CHALITAPARA'),
-			'transport' => Setting::getValue('transport', 'VAN (SELF)'),
-			'bank' => Setting::getValue('bank', 'Development Bank of Singapore'),
-			'account_no' => Setting::getValue('account_no', '8828210000007429'),
-			'ifsc' => Setting::getValue('ifsc', 'DBSS0IN0828'),
-			'branch' => Setting::getValue('branch', 'KOLKATA MAIN BRANCH'),
-			'account_type' => Setting::getValue('account_type', 'Trade & Forex CURRENT ACCOUNT'),
+			'godown' => Setting::getValue('godown', ''),
+			'transport' => Setting::getValue('transport', ''),
+			'bank' => Setting::getValue('bank', ''),
+			'account_no' => Setting::getValue('account_no', ''),
+			'ifsc' => Setting::getValue('ifsc', ''),
+			'branch' => Setting::getValue('branch', ''),
+			'account_type' => Setting::getValue('account_type', ''),
 			'invoice_certification_text' => Setting::getValue('invoice_certification_text', '')
 		]);
 
@@ -788,7 +788,7 @@ class BillingController extends Controller
 	{
 		$addresses = Setting::getCompanyAddresses();
 		if (empty($addresses)) {
-			$addresses = [Setting::getValue('company_address', 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312')];
+			$addresses = [Setting::getValue('company_address', '')];
 		}
 
 		return collect($addresses)

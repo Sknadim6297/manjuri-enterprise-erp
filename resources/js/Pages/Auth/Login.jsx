@@ -63,8 +63,8 @@ export default function Login({ status }) {
                     {/* Header */}
                     <div className="text-center">
                         <CompanyLogo
-                            alt="Company Logo"
-                            className="mx-auto mb-6 h-32 w-auto max-w-full object-contain"
+                            alt="MANJURI ENTERPRISE"
+                            className="mx-auto mb-6 text-3xl sm:text-4xl text-center"
                         />
                     </div>
 
@@ -184,7 +184,7 @@ export default function Login({ status }) {
 
                     {/* Footer */}
                     <div className="text-center text-sm text-gray-500">
-                        <p>{companySettings?.company_name || 'Sayan Sita Builders'} Management Portal</p>
+                        <p>{companySettings?.company_name || 'MANJURI ENTERPRISE'} Management Portal</p>
                         <p className="mt-1">Professional business administration</p>
                     </div>
                 </div>
@@ -210,7 +210,7 @@ export default function Login({ status }) {
 
                                 {/* Company Name */}
                                 <h1 className="text-4xl font-bold mb-6 leading-tight">
-                                    {companySettings?.company_name || 'SAYAN SITA BUILDERS'}
+                                    {companySettings?.company_name || 'MANJURI ENTERPRISE'}
                                 </h1>
 
                                 {/* Divider */}
@@ -219,7 +219,7 @@ export default function Login({ status }) {
                                 {/* Address */}
                                 <div className="mb-8">
                                     <p className="text-lg leading-relaxed opacity-95">
-                                        {companySettings?.company_address || 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312'}
+                                        {companySettings?.company_address || ''}
                                     </p>
                                 </div>
 
@@ -230,7 +230,7 @@ export default function Login({ status }) {
                                         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                             <path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773c.26.559.738 1.382 1.547 2.191.81.81 1.633 1.288 2.192 1.547l.773-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"></path>
                                         </svg>
-                                        <span className="text-lg font-semibold">{companySettings?.company_phone_1 || '6289249399'}</span>
+                                        <span className="text-lg font-semibold">{companySettings?.company_phone_1 || ''}</span>
                                     </div>
                                     {companySettings?.company_phone_2 && (
                                         <div className="flex items-center justify-center space-x-2 text-base">

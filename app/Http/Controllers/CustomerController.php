@@ -66,9 +66,13 @@ class CustomerController extends Controller
             'delivery_address' => 'nullable|string',
             'pincode' => 'required|digits:6',
             'location' => 'required|string|max:255',
+            'state' => 'nullable|string|max:100',
+            'state_code' => 'nullable|string|max:4',
             'alternate_mobile' => 'nullable|string|max:10',
             'source' => 'required|string|max:255',
             'gst_number' => 'nullable|string|size:15|regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/',
+            'is_gst_registered' => 'boolean',
+            'opening_balance' => 'nullable|numeric',
             'is_active' => 'boolean'
         ]);
 
@@ -80,9 +84,13 @@ class CustomerController extends Controller
             'delivery_address' => $request->delivery_address,
             'pincode' => $request->pincode,
             'location' => $request->location,
+            'state' => $request->state,
+            'state_code' => $request->state_code,
             'alternate_mobile' => $request->alternate_mobile,
             'source' => $request->source,
             'gst_number' => $request->gst_number,
+            'is_gst_registered' => $request->boolean('is_gst_registered'),
+            'opening_balance' => $request->opening_balance ?? 0,
             'is_active' => $request->is_active ?? true
         ]);
 
@@ -127,9 +135,13 @@ class CustomerController extends Controller
             'delivery_address' => 'nullable|string',
             'pincode' => 'required|digits:6',
             'location' => 'required|string|max:255',
+            'state' => 'nullable|string|max:100',
+            'state_code' => 'nullable|string|max:4',
             'alternate_mobile' => 'nullable|string|max:10',
             'source' => 'required|string|max:255',
             'gst_number' => 'nullable|string|size:15|regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/',
+            'is_gst_registered' => 'boolean',
+            'opening_balance' => 'nullable|numeric',
             'is_active' => 'boolean'
         ]);
 
@@ -141,9 +153,13 @@ class CustomerController extends Controller
             'delivery_address' => $request->delivery_address,
             'pincode' => $request->pincode,
             'location' => $request->location,
+            'state' => $request->state,
+            'state_code' => $request->state_code,
             'alternate_mobile' => $request->alternate_mobile,
             'source' => $request->source,
             'gst_number' => $request->gst_number,
+            'is_gst_registered' => $request->boolean('is_gst_registered'),
+            'opening_balance' => $request->opening_balance ?? 0,
             'is_active' => $request->is_active ?? true
         ]);
 

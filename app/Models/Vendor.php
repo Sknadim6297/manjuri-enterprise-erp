@@ -9,24 +9,33 @@ use Carbon\Carbon;
 class Vendor extends Model
 {
     use LogsActivity;
+
     protected $fillable = [
         'vend_id',
         'name',
+        'email',
         'mobile_number',
         'address',
+        'shipping_address',
         'pincode',
         'location',
+        'state',
+        'state_code',
         'alternate_mobile',
         'date',
         'time',
         'supply_of_goods',
         'gst_number',
-        'is_active'
+        'is_gst_registered',
+        'opening_balance',
+        'is_active',
     ];
 
     protected $casts = [
         'date' => 'date',
-        'is_active' => 'boolean'
+        'is_active' => 'boolean',
+        'is_gst_registered' => 'boolean',
+        'opening_balance' => 'decimal:2',
     ];
 
     protected static function boot()
@@ -34,12 +43,10 @@ class Vendor extends Model
         parent::boot();
 
         static::creating(function ($vendor) {
-            // Auto-generate Vendor ID
             $lastVendor = static::orderBy('id', 'desc')->first();
             $nextId = $lastVendor ? $lastVendor->id + 1 : 1;
             $vendor->vend_id = 'VEND' . str_pad($nextId, 4, '0', STR_PAD_LEFT);
 
-            // Auto-set date and time if not provided
             if (!$vendor->date) {
                 $vendor->date = Carbon::now()->toDateString();
             }

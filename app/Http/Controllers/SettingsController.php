@@ -21,15 +21,15 @@ class SettingsController extends Controller
         }
 
         // Company settings
-        $companyName = Setting::getValue('company_name', 'SAYAN SITA BUILDERS');
-        $companyAddress = Setting::getValue('company_address', 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312');
+        $companyName = Setting::getValue('company_name', 'MANJURI ENTERPRISE');
+        $companyAddress = Setting::getValue('company_address', '');
         $companyAddress2 = Setting::getValue('company_address_2', '');
         $companyAddresses = Setting::getCompanyAddresses();
-        $companyPhone1 = Setting::getValue('company_phone_1', '6289249399');
-        $companyPhone2 = Setting::getValue('company_phone_2', '9609142692');
-        $companyPhone3 = Setting::getValue('company_phone_3', '9732771768');
+        $companyPhone1 = Setting::getValue('company_phone_1', '');
+        $companyPhone2 = Setting::getValue('company_phone_2', '');
+        $companyPhone3 = Setting::getValue('company_phone_3', '');
         $companyEmail = Setting::getValue('company_email', '');
-        $companyGstin = Setting::getValue('company_gstin', '19DJZPM9953H1ZZ');
+        $companyGstin = Setting::getValue('company_gstin', '');
         $companyLogo = Setting::getValue('company_logo', '/images/sayan-sita-logo.png');
         $invoiceCertificationText = Setting::getValue('invoice_certification_text', '');
 
@@ -62,13 +62,13 @@ class SettingsController extends Controller
         $paymentTc = Setting::getValue('payment_terms_conditions', '');
         $bankDetails = Setting::getValue('bank_details', '');
         $paymentMode = Setting::getValue('payment_mode', 'CREDIT');
-        $godown = Setting::getValue('godown', 'CHALITAPARA');
-        $transport = Setting::getValue('transport', 'VAN (SELF)');
-        $bank = Setting::getValue('bank', 'Development Bank of Singapore');
-        $accountNo = Setting::getValue('account_no', '8828210000007429');
-        $ifsc = Setting::getValue('ifsc', 'DBSS0IN0828');
-        $branch = Setting::getValue('branch', 'KOLKATA MAIN BRANCH');
-        $accountType = Setting::getValue('account_type', 'Trade & Forex CURRENT ACCOUNT');
+        $godown = Setting::getValue('godown', '');
+        $transport = Setting::getValue('transport', '');
+        $bank = Setting::getValue('bank', '');
+        $accountNo = Setting::getValue('account_no', '');
+        $ifsc = Setting::getValue('ifsc', '');
+        $branch = Setting::getValue('branch', '');
+        $accountType = Setting::getValue('account_type', '');
         $invoiceLogo = Setting::getValue('invoice_logo', '');
 
         return Inertia::render('Settings/Invoice', [

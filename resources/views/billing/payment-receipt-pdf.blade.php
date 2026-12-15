@@ -114,9 +114,9 @@
     <div class="header">
         <div class="header-left">
             <div class="logo">
-                <img src="{{ public_path('images/sayan-sita-logo.png') }}" alt="Sayan Sita Builders">
+                
             </div>
-            <h1>Sayan Sita Builders</h1>
+            <h1>MANJURI ENTERPRISE</h1>
             <div class="muted">Payment Receipt</div>
         </div>
         <div class="header-right">

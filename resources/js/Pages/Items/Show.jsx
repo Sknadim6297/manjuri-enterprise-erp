@@ -21,7 +21,7 @@ export default function Show({ item }) {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="md:col-span-2">
                         <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-6">
-                            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Item Details</h2>
+                            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Product Details</h2>
                             
                             <div className="space-y-4">
                                 <div>
@@ -49,7 +49,7 @@ export default function Show({ item }) {
                                 )}
 
                                 <div>
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">Unit Type</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">Primary Unit</p>
                                     <p className="text-lg font-medium text-gray-900 dark:text-white">{item.unit_type}</p>
                                 </div>
 

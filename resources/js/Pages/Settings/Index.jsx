@@ -9,21 +9,21 @@ export default function SettingsIndex(props) {
     const [loading, setLoading] = useState(false);
 
     const { data, setData, patch, processing, errors, reset } = useForm({
-        company_name: props.company_name || 'SAYAN SITA BUILDERS',
-        company_address: props.company_address || 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312',
-        company_phone_1: props.company_phone_1 || '6289249399',
-        company_phone_2: props.company_phone_2 || '9609142692',
-        company_phone_3: props.company_phone_3 || '9732771768',
+        company_name: props.company_name || 'MANJURI ENTERPRISE',
+        company_address: props.company_address || '',
+        company_phone_1: props.company_phone_1 || '',
+        company_phone_2: props.company_phone_2 || '',
+        company_phone_3: props.company_phone_3 || '',
         company_logo: null,
         payment_tc: props.payment_tc || '',
         payment_mode: props.payment_mode || 'CREDIT',
-        godown: props.godown || 'CHALITAPARA',
-        transport: props.transport || 'VAN (SELF)',
-        bank: props.bank || 'Development Bank of Singapore',
-        account_no: props.account_no || '8828210000007429',
-        ifsc: props.ifsc || 'DBSS0IN0828',
-        branch: props.branch || 'KOLKATA MAIN BRANCH',
-        account_type: props.account_type || 'Trade & Forex CURRENT ACCOUNT',
+        godown: props.godown || '',
+        transport: props.transport || '',
+        bank: props.bank || '',
+        account_no: props.account_no || '',
+        ifsc: props.ifsc || '',
+        branch: props.branch || '',
+        account_type: props.account_type || '',
         invoice_logo: null,
     });
 
@@ -105,7 +105,7 @@ export default function SettingsIndex(props) {
                                         value={data.company_name}
                                         onChange={(e) => setData('company_name', e.target.value)}
                                         className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        placeholder="e.g., SAYAN SITA BUILDERS"
+                                        placeholder="e.g., MANJURI ENTERPRISE"
                                     />
                                     {errors.company_name && (
                                         <p className="text-red-500 text-sm mt-1">{errors.company_name}</p>
@@ -121,7 +121,7 @@ export default function SettingsIndex(props) {
                                         onChange={(e) => setData('company_address', e.target.value)}
                                         rows="3"
                                         className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        placeholder="e.g., Chalitapara, Ajodhya, Shyampur, Howrah – 711312"
+                                        placeholder="e.g., "
                                     />
                                     {errors.company_address && (
                                         <p className="text-red-500 text-sm mt-1">{errors.company_address}</p>
@@ -138,7 +138,7 @@ export default function SettingsIndex(props) {
                                             value={data.company_phone_1}
                                             onChange={(e) => setData('company_phone_1', e.target.value)}
                                             className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                            placeholder="e.g., 6289249399"
+                                            placeholder="e.g., "
                                         />
                                         {errors.company_phone_1 && (
                                             <p className="text-red-500 text-sm mt-1">{errors.company_phone_1}</p>
@@ -154,7 +154,7 @@ export default function SettingsIndex(props) {
                                             value={data.company_phone_2}
                                             onChange={(e) => setData('company_phone_2', e.target.value)}
                                             className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                            placeholder="e.g., 9609142692"
+                                            placeholder="e.g., "
                                         />
                                         {errors.company_phone_2 && (
                                             <p className="text-red-500 text-sm mt-1">{errors.company_phone_2}</p>
@@ -170,7 +170,7 @@ export default function SettingsIndex(props) {
                                             value={data.company_phone_3}
                                             onChange={(e) => setData('company_phone_3', e.target.value)}
                                             className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                            placeholder="e.g., 9732771768"
+                                            placeholder="e.g., "
                                         />
                                         {errors.company_phone_3 && (
                                             <p className="text-red-500 text-sm mt-1">{errors.company_phone_3}</p>
@@ -286,7 +286,7 @@ export default function SettingsIndex(props) {
                                         value={data.godown}
                                         onChange={(e) => setData('godown', e.target.value)}
                                         className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        placeholder="e.g., CHALITAPARA"
+                                        placeholder="e.g., "
                                     />
                                     {errors.godown && (
                                         <p className="text-red-500 text-sm mt-1">{errors.godown}</p>
@@ -302,7 +302,7 @@ export default function SettingsIndex(props) {
                                         value={data.transport}
                                         onChange={(e) => setData('transport', e.target.value)}
                                         className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        placeholder="e.g., VAN (SELF)"
+                                        placeholder="e.g., "
                                     />
                                     {errors.transport && (
                                         <p className="text-red-500 text-sm mt-1">{errors.transport}</p>
@@ -382,7 +382,7 @@ export default function SettingsIndex(props) {
                                         value={data.account_type}
                                         onChange={(e) => setData('account_type', e.target.value)}
                                         className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        placeholder="e.g., Trade & Forex CURRENT ACCOUNT"
+                                        placeholder="e.g., "
                                     />
                                     {errors.account_type && (
                                         <p className="text-red-500 text-sm mt-1">{errors.account_type}</p>

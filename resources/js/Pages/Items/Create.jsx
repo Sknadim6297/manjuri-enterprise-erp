@@ -1,235 +1,289 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
 
-const UNIT_TYPES = ['Packet', 'Box', 'Piece', 'KG', 'Liter', 'Meter', 'Square Meter', 'Bundle', 'Bag', 'Carton'];
-
-export default function Create({ categories, flash }) {
+export default function Create({ categories = [], gstMasters = [], flash }) {
     const { data, setData, post, processing, errors } = useForm({
         category_id: '',
         name: '',
         hsn_code: '',
         description: '',
-        unit_type: 'Piece',
-        default_unit_price: '0',
+        allowed_unit_ids: [],
+        primary_unit_id: '',
+        secondary_unit_id: '',
+        conversion_factor: '',
+        gst_master_id: '',
+        gst_classification: '',
+        gst_percentage: '0',
+        purchase_rate: '0',
+        selling_rate: '0',
         default_discount_percentage: '0',
-        gst_percentage: '0'
+        opening_stock: '0',
+        minimum_stock: '0',
     });
     const [nameCheckMessage, setNameCheckMessage] = useState('');
-    const [checkingName, setCheckingName] = useState(false);
+
+    const selectedCategory = useMemo(
+        () => categories.find((c) => String(c.id) === String(data.category_id)),
+        [categories, data.category_id]
+    );
+    const availableUnits = selectedCategory?.units || [];
 
     useEffect(() => {
-        if (flash?.success) {
-            window.showSuccess(flash.success);
-        }
-        if (flash?.error) {
-            window.showError(flash.error);
-        }
+        if (flash?.success) window.showSuccess?.(flash.success);
+        if (flash?.error) window.showError?.(flash.error);
     }, [flash]);
 
     useEffect(() => {
         const itemName = data.name.trim();
-
         if (!itemName) {
             setNameCheckMessage('');
-            setCheckingName(false);
             return;
         }
-
         const abortController = new AbortController();
-        const debounceTimer = window.setTimeout(async () => {
-            setCheckingName(true);
-
+        const timer = window.setTimeout(async () => {
             try {
                 const params = new URLSearchParams({ name: itemName });
-                const response = await fetch(`/items-api/check-duplicate?${params.toString()}`, {
-                    headers: {
-                        Accept: 'application/json',
-                    },
+                const response = await fetch(`/items-api/check-duplicate?${params}`, {
+                    headers: { Accept: 'application/json' },
                     signal: abortController.signal,
                 });
-
-                if (!response.ok) {
-                    return;
-                }
-
+                if (!response.ok) return;
                 const payload = await response.json();
                 setNameCheckMessage(payload.exists ? payload.message : '');
             } catch (error) {
-                if (error.name !== 'AbortError') {
-                    console.error(error);
-                }
-            } finally {
-                setCheckingName(false);
+                if (error.name !== 'AbortError') console.error(error);
             }
         }, 400);
-
         return () => {
             abortController.abort();
-            window.clearTimeout(debounceTimer);
+            window.clearTimeout(timer);
         };
     }, [data.name]);
 
+    const onCategoryChange = (categoryId) => {
+        setData({
+            ...data,
+            category_id: categoryId,
+            allowed_unit_ids: [],
+            primary_unit_id: '',
+            secondary_unit_id: '',
+            conversion_factor: '',
+        });
+    };
+
+    const toggleAllowedUnit = (unitId) => {
+        const id = Number(unitId);
+        const next = data.allowed_unit_ids.includes(id)
+            ? data.allowed_unit_ids.filter((x) => x !== id)
+            : [...data.allowed_unit_ids, id];
+        const patch = { allowed_unit_ids: next };
+        if (!next.includes(Number(data.primary_unit_id))) patch.primary_unit_id = '';
+        if (!next.includes(Number(data.secondary_unit_id))) patch.secondary_unit_id = '';
+        setData({ ...data, ...patch });
+    };
+
+    const onGstMasterChange = (gstMasterId) => {
+        const master = gstMasters.find((g) => String(g.id) === String(gstMasterId));
+        setData({
+            ...data,
+            gst_master_id: gstMasterId,
+            gst_classification: master?.classification || '',
+            gst_percentage: master ? String(master.gst_percentage ?? 0) : data.gst_percentage,
+        });
+    };
+
+    const primaryUnit = availableUnits.find((u) => String(u.id) === String(data.primary_unit_id));
+    const openingStep = primaryUnit && !primaryUnit.allows_decimal ? '1' : '0.01';
+
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (nameCheckMessage) {
-            return;
-        }
+        if (nameCheckMessage) return;
         post(route('items.store'));
     };
 
     return (
         <SidebarLayout>
-            <Head title="Create Item" />
+            <Head title="Create Product" />
             <div className="p-6">
                 <div className="mb-6 flex items-center gap-4">
-                    <Link href={route('items.index')} className="text-blue-600 hover:text-blue-900 dark:hover:text-blue-400">
+                    <Link href={route('items.index')} className="text-blue-600">
                         <ArrowLeftIcon className="w-6 h-6" />
                     </Link>
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Create New Item</h1>
-                        <p className="text-gray-600 dark:text-gray-400 mt-1">Add a new item to the item master.</p>
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Create Product</h1>
+                        <p className="text-gray-600 dark:text-gray-400 mt-1">Add a product to the product master.</p>
                     </div>
                 </div>
 
-                <div className="max-w-2xl">
-                    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-6">
-                        <form onSubmit={handleSubmit} className="space-y-6">
-                            {/* Name */}
+                <div className="max-w-3xl bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+                    <form onSubmit={handleSubmit} className="space-y-5">
+                        <div>
+                            <label className="block text-sm font-medium mb-2">Category *</label>
+                            <select
+                                value={data.category_id}
+                                onChange={(e) => onCategoryChange(e.target.value)}
+                                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                                required
+                            >
+                                <option value="">Select category</option>
+                                {categories.map((category) => (
+                                    <option key={category.id} value={category.id}>{category.name}</option>
+                                ))}
+                            </select>
+                            {errors.category_id && <p className="text-red-600 text-sm mt-1">{errors.category_id}</p>}
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium mb-2">Product Name *</label>
+                            <input
+                                value={data.name}
+                                onChange={(e) => setData('name', e.target.value)}
+                                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                                required
+                            />
+                            {(errors.name || nameCheckMessage) && (
+                                <p className="text-red-600 text-sm mt-1">{errors.name || nameCheckMessage}</p>
+                            )}
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium mb-2">HSN Code</label>
+                            <input
+                                value={data.hsn_code}
+                                onChange={(e) => setData('hsn_code', e.target.value)}
+                                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                                placeholder="Enter client-provided HSN only"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium mb-2">Description</label>
+                            <textarea
+                                value={data.description}
+                                onChange={(e) => setData('description', e.target.value)}
+                                rows="3"
+                                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium mb-2">Allowed Units *</label>
+                            {!data.category_id && <p className="text-sm text-gray-500">Select a category first.</p>}
+                            <div className="space-y-2">
+                                {availableUnits.map((unit) => (
+                                    <label key={unit.id} className="flex items-center gap-2 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            checked={data.allowed_unit_ids.includes(unit.id)}
+                                            onChange={() => toggleAllowedUnit(unit.id)}
+                                        />
+                                        {unit.name}{unit.allows_decimal ? '' : ' (whole only)'}
+                                    </label>
+                                ))}
+                            </div>
+                            {errors.allowed_unit_ids && <p className="text-red-600 text-sm mt-1">{errors.allowed_unit_ids}</p>}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Category *</label>
+                                <label className="block text-sm font-medium mb-2">Primary Unit *</label>
                                 <select
-                                    value={data.category_id}
-                                    onChange={(e) => setData('category_id', e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500"
+                                    value={data.primary_unit_id}
+                                    onChange={(e) => setData('primary_unit_id', e.target.value)}
+                                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                                    required
                                 >
-                                    <option value="">Select category</option>
-                                    {categories?.map((category) => (
-                                        <option key={category.id} value={category.id}>
-                                            {category.name} {category.discount_percentage ? `(${parseFloat(category.discount_percentage).toFixed(2)}% default discount)` : ''}
-                                        </option>
-                                    ))}
+                                    <option value="">Select</option>
+                                    {availableUnits
+                                        .filter((u) => data.allowed_unit_ids.includes(u.id))
+                                        .map((unit) => (
+                                            <option key={unit.id} value={unit.id}>{unit.name}</option>
+                                        ))}
                                 </select>
-                                {errors.category_id && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.category_id}</p>}
+                                {errors.primary_unit_id && <p className="text-red-600 text-sm mt-1">{errors.primary_unit_id}</p>}
                             </div>
-
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Item Name *</label>
-                                <input
-                                    type="text"
-                                    value={data.name}
-                                    onChange={(e) => setData('name', e.target.value)}
-                                    placeholder="e.g., Cement, Bricks, Steel Rod"
-                                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white ${errors.name || nameCheckMessage ? 'border-red-500 dark:border-red-500' : 'border-gray-300 dark:border-gray-600'}`}
-                                />
-                                {(errors.name || nameCheckMessage) && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.name || nameCheckMessage}</p>}
-                                {!errors.name && !nameCheckMessage && checkingName && (
-                                    <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Checking item name...</p>
-                                )}
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">HSN Code</label>
-                                <input
-                                    type="text"
-                                    value={data.hsn_code}
-                                    onChange={(e) => setData('hsn_code', e.target.value)}
-                                    placeholder="e.g., 9405"
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500"
-                                />
-                                {errors.hsn_code && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.hsn_code}</p>}
-                            </div>
-
-                            {/* Description */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Description</label>
-                                <textarea
-                                    value={data.description}
-                                    onChange={(e) => setData('description', e.target.value)}
-                                    placeholder="Item description (optional)"
-                                    rows="4"
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500"
-                                />
-                                {errors.description && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.description}</p>}
-                            </div>
-
-                            {/* Unit Type */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Unit Type *</label>
+                                <label className="block text-sm font-medium mb-2">Secondary Unit</label>
                                 <select
-                                    value={data.unit_type}
-                                    onChange={(e) => setData('unit_type', e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500"
+                                    value={data.secondary_unit_id}
+                                    onChange={(e) => setData('secondary_unit_id', e.target.value)}
+                                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
                                 >
-                                    {UNIT_TYPES.map(unit => (
-                                        <option key={unit} value={unit}>{unit}</option>
-                                    ))}
+                                    <option value="">None</option>
+                                    {availableUnits
+                                        .filter((u) => data.allowed_unit_ids.includes(u.id) && String(u.id) !== String(data.primary_unit_id))
+                                        .map((unit) => (
+                                            <option key={unit.id} value={unit.id}>{unit.name}</option>
+                                        ))}
                                 </select>
-                                {errors.unit_type && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.unit_type}</p>}
                             </div>
+                        </div>
 
-                            {/* GST Percentage */}
+                        {data.secondary_unit_id && (
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Default Unit Price</label>
+                                <label className="block text-sm font-medium mb-2">Conversion Factor (optional)</label>
                                 <input
                                     type="number"
-                                    step="0.01"
-                                    min="0"
-                                    value={data.default_unit_price}
-                                    onChange={(e) => setData('default_unit_price', e.target.value)}
-                                    placeholder="0"
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500"
+                                    step="0.0001"
+                                    min="0.0001"
+                                    value={data.conversion_factor}
+                                    onChange={(e) => setData('conversion_factor', e.target.value)}
+                                    className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                                    placeholder="Secondary units per 1 primary — leave blank for separate stock"
                                 />
-                                {errors.default_unit_price && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.default_unit_price}</p>}
+                                <p className="text-xs text-gray-500 mt-1">Do not invent conversion values. Leave blank to keep unit-wise stock.</p>
                             </div>
+                        )}
 
+                        <div>
+                            <label className="block text-sm font-medium mb-2">GST Master</label>
+                            <select
+                                value={data.gst_master_id}
+                                onChange={(e) => onGstMasterChange(e.target.value)}
+                                className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                            >
+                                <option value="">Select GST classification</option>
+                                {gstMasters.map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                        {g.tax_name} ({g.classification})
+                                    </option>
+                                ))}
+                            </select>
+                            {data.gst_classification && (
+                                <p className="text-xs text-gray-500 mt-1">Classification: {data.gst_classification}</p>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Default Discount (%)</label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    max="100"
-                                    value={data.default_discount_percentage}
-                                    onChange={(e) => setData('default_discount_percentage', e.target.value)}
-                                    placeholder="0"
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500"
-                                />
-                                {errors.default_discount_percentage && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.default_discount_percentage}</p>}
+                                <label className="block text-sm font-medium mb-2">Purchase Rate</label>
+                                <input type="number" step="0.01" min="0" value={data.purchase_rate} onChange={(e) => setData('purchase_rate', e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" />
                             </div>
-
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">GST Percentage (%)</label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    max="100"
-                                    value={data.gst_percentage}
-                                    onChange={(e) => setData('gst_percentage', e.target.value)}
-                                    placeholder="0"
-                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500"
-                                />
-                                {errors.gst_percentage && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.gst_percentage}</p>}
+                                <label className="block text-sm font-medium mb-2">Selling Rate</label>
+                                <input type="number" step="0.01" min="0" value={data.selling_rate} onChange={(e) => setData('selling_rate', e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" />
                             </div>
+                            <div>
+                                <label className="block text-sm font-medium mb-2">Opening Stock</label>
+                                <input type="number" step={openingStep} min="0" value={data.opening_stock} onChange={(e) => setData('opening_stock', e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" />
+                                {errors.opening_stock && <p className="text-red-600 text-sm mt-1">{errors.opening_stock}</p>}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium mb-2">Minimum Stock</label>
+                                <input type="number" step="0.01" min="0" value={data.minimum_stock} onChange={(e) => setData('minimum_stock', e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" />
+                            </div>
+                        </div>
 
-                            {/* Actions */}
-                            <div className="flex gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-                                <button
-                                    type="submit"
-                                    disabled={processing || checkingName || Boolean(nameCheckMessage)}
-                                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                                >
-                                    {processing ? 'Creating...' : 'Create Item'}
-                                </button>
-                                <Link href={route('items.index')} className="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
-                                    Cancel
-                                </Link>
-                            </div>
-                        </form>
-                    </div>
+                        <div className="flex gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+                            <button type="submit" disabled={processing || !!nameCheckMessage} className="bg-primary-600 text-white px-4 py-2 rounded-lg disabled:opacity-50">
+                                {processing ? 'Saving...' : 'Create Product'}
+                            </button>
+                            <Link href={route('items.index')} className="px-4 py-2 rounded-lg border">Cancel</Link>
+                        </div>
+                    </form>
                 </div>
             </div>
         </SidebarLayout>

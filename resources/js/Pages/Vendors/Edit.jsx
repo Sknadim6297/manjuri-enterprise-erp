@@ -6,13 +6,19 @@ import { route } from '@/utils/route';
 export default function Edit({ vendor, flash }) {
     const { data, setData, put, processing, errors, reset } = useForm({
         name: vendor.name || '',
+        email: vendor.email || '',
         mobile_number: vendor.mobile_number || '',
         address: vendor.address || '',
+        shipping_address: vendor.shipping_address || '',
         pincode: vendor.pincode || '',
         location: vendor.location || '',
+        state: vendor.state || '',
+        state_code: vendor.state_code || '',
         alternate_mobile: vendor.alternate_mobile || '',
         supply_of_goods: vendor.supply_of_goods || '',
         gst_number: vendor.gst_number || '',
+        is_gst_registered: !!vendor.is_gst_registered,
+        opening_balance: String(vendor.opening_balance ?? 0),
         is_active: vendor.is_active ?? true
     });
 
@@ -205,10 +211,37 @@ export default function Edit({ vendor, flash }) {
                                 {errors.supply_of_goods && <p className="mt-1 text-sm text-red-600">{errors.supply_of_goods}</p>}
                             </div>
 
+                            <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email</label>
+                                    <input type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Shipping Address</label>
+                                    <input value={data.shipping_address} onChange={(e) => setData('shipping_address', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State</label>
+                                    <input value={data.state} onChange={(e) => setData('state', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State Code</label>
+                                    <input value={data.state_code} onChange={(e) => setData('state_code', e.target.value)} maxLength={4} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Opening Balance</label>
+                                    <input type="number" step="0.01" value={data.opening_balance} onChange={(e) => setData('opening_balance', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                </div>
+                                <label className="flex items-center gap-2 text-sm mt-6">
+                                    <input type="checkbox" checked={data.is_gst_registered} onChange={(e) => setData('is_gst_registered', e.target.checked)} />
+                                    GST Registered
+                                </label>
+                            </div>
+
                             {/* GST Number */}
                             <div className="md:col-span-2">
                                 <label htmlFor="gst_number" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    GST Number <span className="text-red-500">*</span>
+                                    GST Number <span className="text-gray-400 text-xs">(optional for unregistered)</span>
                                 </label>
                                 <input
                                     type="text"
@@ -218,10 +251,8 @@ export default function Edit({ vendor, flash }) {
                                     className={`w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono ${errors.gst_number ? 'border-red-500' : ''}`}
                                     placeholder="Enter 15-digit GST number (e.g., 22AAAAA0000A1Z5)"
                                     maxLength="15"
-                                    required
                                 />
                                 {errors.gst_number && <p className="mt-1 text-sm text-red-600">{errors.gst_number}</p>}
-                                <p className="mt-1 text-xs text-gray-500">GST number must be exactly 15 characters (e.g., 22AAAAA0000A1Z5)</p>
                             </div>
 
                             {/* Status */}

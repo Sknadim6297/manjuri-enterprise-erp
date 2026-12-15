@@ -59,25 +59,37 @@ class VendorController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
+            'email' => 'nullable|email|max:255',
             'mobile_number' => 'required|string|max:10',
             'address' => 'required|string',
+            'shipping_address' => 'nullable|string',
             'pincode' => 'required|digits:6',
             'location' => 'required|string|max:255',
+            'state' => 'nullable|string|max:100',
+            'state_code' => 'nullable|string|max:4',
             'alternate_mobile' => 'nullable|string|max:10',
             'supply_of_goods' => 'required|string|max:255',
-            'gst_number' => 'required|string|size:15',
+            'gst_number' => 'nullable|string|size:15',
+            'is_gst_registered' => 'boolean',
+            'opening_balance' => 'nullable|numeric',
             'is_active' => 'boolean'
         ]);
 
         Vendor::create([
             'name' => $request->name,
+            'email' => $request->email,
             'mobile_number' => $request->mobile_number,
             'address' => $request->address,
+            'shipping_address' => $request->shipping_address,
             'pincode' => $request->pincode,
             'location' => $request->location,
+            'state' => $request->state,
+            'state_code' => $request->state_code,
             'alternate_mobile' => $request->alternate_mobile,
             'supply_of_goods' => $request->supply_of_goods,
             'gst_number' => $request->gst_number,
+            'is_gst_registered' => $request->boolean('is_gst_registered'),
+            'opening_balance' => $request->opening_balance ?? 0,
             'is_active' => $request->is_active ?? true
         ]);
 
@@ -112,25 +124,37 @@ class VendorController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
+            'email' => 'nullable|email|max:255',
             'mobile_number' => 'required|string|max:10',
             'address' => 'required|string',
+            'shipping_address' => 'nullable|string',
             'pincode' => 'required|digits:6',
             'location' => 'required|string|max:255',
+            'state' => 'nullable|string|max:100',
+            'state_code' => 'nullable|string|max:4',
             'alternate_mobile' => 'nullable|string|max:10',
             'supply_of_goods' => 'required|string|max:255',
-            'gst_number' => 'required|string|size:15',
+            'gst_number' => 'nullable|string|size:15',
+            'is_gst_registered' => 'boolean',
+            'opening_balance' => 'nullable|numeric',
             'is_active' => 'boolean'
         ]);
 
         $vendor->update([
             'name' => $request->name,
+            'email' => $request->email,
             'mobile_number' => $request->mobile_number,
             'address' => $request->address,
+            'shipping_address' => $request->shipping_address,
             'pincode' => $request->pincode,
             'location' => $request->location,
+            'state' => $request->state,
+            'state_code' => $request->state_code,
             'alternate_mobile' => $request->alternate_mobile,
             'supply_of_goods' => $request->supply_of_goods,
             'gst_number' => $request->gst_number,
+            'is_gst_registered' => $request->boolean('is_gst_registered'),
+            'opening_balance' => $request->opening_balance ?? 0,
             'is_active' => $request->is_active ?? true
         ]);
 

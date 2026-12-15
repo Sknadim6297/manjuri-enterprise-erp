@@ -124,9 +124,9 @@
 <body>
     <div class="header">
         <div class="logo">
-            <img src="{{ public_path('images/sayan-sita-logo.png') }}" alt="Sayan Sita Builders">
+            
         </div>
-        <h1>Sayan Sita Builders</h1>
+        <h1>MANJURI ENTERPRISE</h1>
         <p class="subtitle">Stock Movement History</p>
         <p><strong>{{ $stock->item_name }}</strong></p>
         <p>Generated on: {{ date('F j, Y \a\t g:i A') }}</p>

@@ -61,9 +61,9 @@
 <body>
     <div class="container">
         <div class="header">
-            <img src="{{ asset('images/sayan-sita-logo.png') }}" alt="Sayan Sita Builders" style="height: 70px; width: auto; margin-bottom: 10px;">
+            
             <h1 style="color: #073357; margin: 0;">🔐 OTP Verification Required</h1>
-            <p style="margin: 10px 0 0 0; color: #666;">Sayan Sita Builders - Billing System - Security Verification</p>
+            <p style="margin: 10px 0 0 0; color: #666;">MANJURI ENTERPRISE - Billing System - Security Verification</p>
         </div>
 
         <div style="margin: 20px 0;">
@@ -98,10 +98,10 @@
         </div>
 
         <div class="footer">
-            <p>This email was sent automatically by Sayan Sita Builders - Billing System.</p>
+            <p>This email was sent automatically by MANJURI ENTERPRISE - Billing System.</p>
             <p>If you have any questions, please contact your system administrator.</p>
             <p style="margin-top: 10px;">
-                <strong>Sayan Sita Builders - Billing System</strong> | 
+                <strong>MANJURI ENTERPRISE - Billing System</strong> | 
                 Generated on {{ now()->format('M j, Y g:i A') }}
             </p>
         </div>

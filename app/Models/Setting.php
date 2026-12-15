@@ -53,20 +53,21 @@ class Setting extends Model
      */
     public static function getCompanySettings()
     {
-        $companyLogo = self::getValue('company_logo', '/images/sayan-sita-logo.png');
+        $companyLogo = self::getValue('company_logo', '');
         $companyAddresses = self::getCompanyAddresses();
 
         return [
-            'company_name' => self::getValue('company_name', 'SAYAN SITA BUILDERS'),
-            'company_address' => $companyAddresses[0] ?? self::getValue('company_address', 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312'),
+            'company_name' => self::getValue('company_name', 'MANJURI ENTERPRISE'),
+            'company_address' => $companyAddresses[0] ?? self::getValue('company_address', ''),
             'company_address_2' => $companyAddresses[1] ?? self::getValue('company_address_2', ''),
             'company_addresses' => $companyAddresses,
-            'company_phone_1' => self::getValue('company_phone_1', '6289249399'),
-            'company_phone_2' => self::getValue('company_phone_2', '9609142692'),
-            'company_phone_3' => self::getValue('company_phone_3', '9732771768'),
+            'company_phone_1' => self::getValue('company_phone_1', ''),
+            'company_phone_2' => self::getValue('company_phone_2', ''),
+            'company_phone_3' => self::getValue('company_phone_3', ''),
             'company_email' => self::getValue('company_email', ''),
-            'company_gstin' => self::getValue('company_gstin', '19DJZPM9953H1ZZ'),
+            'company_gstin' => self::getValue('company_gstin', ''),
             'company_logo' => self::normalizeAssetUrl($companyLogo),
+            'use_text_branding' => true,
         ];
     }
 
@@ -88,7 +89,7 @@ class Setting extends Model
 
         if (empty($addresses)) {
             $addresses = [
-                self::getValue('company_address', 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312'),
+                self::getValue('company_address', ''),
                 self::getValue('company_address_2', ''),
             ];
         }
@@ -102,11 +103,12 @@ class Setting extends Model
 
     /**
      * Normalize saved logo path to a browser-safe URL.
+     * Empty path returns empty string (text-only branding).
      */
     public static function normalizeAssetUrl(?string $path): string
     {
         if (empty($path)) {
-            return asset('images/sayan-sita-logo.png');
+            return '';
         }
 
         if (Str::startsWith($path, ['http://', 'https://'])) {

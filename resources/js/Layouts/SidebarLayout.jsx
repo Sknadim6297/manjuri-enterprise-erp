@@ -42,32 +42,25 @@ export default function SidebarLayout({ children }) {
                 alwaysVisible: true
             },
             {
-                name: 'Customer Management',
-                href: route('customers.index'),
+                name: 'Masters',
                 icon: (
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
                 ),
-                current: route().current('customers.*'),
-                permission: 'customers',
-                menuKey: 'customers',
-
+                current: route().current('categories.*') || route().current('units.*') || route().current('items.*') || route().current('gst-masters.*') || route().current('vendors.*') || route().current('customers.*'),
+                alwaysVisible: true,
+                children: [
+                    { name: 'Categories', href: route('categories.index'), current: route().current('categories.*'), permission: 'categories', menuKey: 'categories' },
+                    { name: 'Units', href: route('units.index'), current: route().current('units.*'), permission: 'units', menuKey: 'units' },
+                    { name: 'Products', href: route('items.index'), current: route().current('items.*'), permission: 'item_management', menuKey: 'items' },
+                    { name: 'GST Master', href: route('gst-masters.index'), current: route().current('gst-masters.*'), permission: 'gst_master', menuKey: 'gst_master' },
+                    { name: 'Vendors', href: route('vendors.index'), current: route().current('vendors.*'), permission: 'vendors', menuKey: 'vendors' },
+                    { name: 'Customers', href: route('customers.index'), current: route().current('customers.*'), permission: 'customers', menuKey: 'customers' },
+                ],
             },
             {
-                name: 'Categories',
-                href: route('categories.index'),
-                icon: (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                    </svg>
-                ),
-                current: route().current('categories.*'),
-                permission: 'categories',
-                menuKey: 'categories'
-            },
-                {
-                name: 'Customer Billing',
+                name: 'Sales',
                 href: route('billing.index'),
                 icon: (
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -80,55 +73,7 @@ export default function SidebarLayout({ children }) {
                 menuKey: 'billing'
             },
             {
-                name: 'GST Management',
-                href: '/gst',
-                icon: (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 14l6-6m-6 6l6 6m6-6l-6-6m6 6l-6 6M3 12l6 6m-6-6l6-6m6 6l-6-6m6 6l-6 6" />
-                    </svg>
-                ),
-                current: window.location.pathname === '/gst',
-                permission: 'gst_management',
-                menuKey: 'gst_management'
-            },
-            {
-                name: 'Daily Reports',
-                href: route('daily-reports.index'),
-                icon: (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-6m3 6V7m3 10v-3m5 7H4a1 1 0 01-1-1V4a1 1 0 011-1h16a1 1 0 011 1v16a1 1 0 01-1 1z" />
-                    </svg>
-                ),
-                current: route().current('daily-reports.*'),
-                permission: 'daily_reports',
-                menuKey: 'daily_reports'
-            },
-            {
-                name: 'Vendor Management',
-                href: route('vendors.index'),
-                icon: (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                    </svg>
-                ),
-                current: route().current('vendors.*'),
-                permission: 'vendors',
-                menuKey: 'vendors'
-            },
-            {
-                name: 'Item Master',
-                href: route('items.index'),
-                icon: (
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M6 7h12" />
-                    </svg>
-                ),
-                current: route().current('items.*'),
-                permission: 'item_management',
-                menuKey: 'items'
-            },
-            {
-                name: 'Purchase Bill',
+                name: 'Purchases',
                 href: route('purchase-bills.index'),
                 icon: (
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -140,10 +85,8 @@ export default function SidebarLayout({ children }) {
                 permission: 'purchase_bills',
                 menuKey: 'purchase_bills'
             },
-        
-
             {
-                name: 'Stock Management',
+                name: 'Inventory',
                 href: route('stocks.index'),
                 icon: (
                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -153,6 +96,20 @@ export default function SidebarLayout({ children }) {
                 current: route().current('stocks.*'),
                 permission: 'stock_management',
                 menuKey: 'stock_management'
+            },
+            {
+                name: 'Reports',
+                icon: (
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-6m3 6V7m3 10v-3m5 7H4a1 1 0 01-1-1V4a1 1 0 011-1h16a1 1 0 011 1v16a1 1 0 01-1 1z" />
+                    </svg>
+                ),
+                current: route().current('daily-reports.*') || window.location.pathname === '/gst',
+                alwaysVisible: true,
+                children: [
+                    { name: 'Daily Reports', href: route('daily-reports.index'), current: route().current('daily-reports.*'), permission: 'daily_reports', menuKey: 'daily_reports' },
+                    { name: 'GST Reports', href: '/gst', current: window.location.pathname === '/gst', permission: 'gst_management', menuKey: 'gst_management' },
+                ],
             },
             {
                 name: 'Admin User Creation',
@@ -217,15 +174,11 @@ export default function SidebarLayout({ children }) {
 
         const requestedMenuOrder = [
             'Dashboard',
-            'Customer Management',
-            'Vendor Management',
-            'Categories',
-            'Item Master',
-            'Customer Billing',
-            'Purchase Bill',
-            'Stock Management',
-            'GST Management',
-            'Daily Reports',
+            'Masters',
+            'Sales',
+            'Purchases',
+            'Inventory',
+            'Reports',
             'Sub-Admin Management',
             'Settings'
         ];
@@ -242,27 +195,38 @@ export default function SidebarLayout({ children }) {
             });
         };
 
-        if (auth.user.is_super_admin) {
-            return sortMenusByRequestedOrder(allMenus.filter(menu => !menu.disabled));
-        }
-
-        // Otherwise, filter menus by assigned menu names. If assignments are missing,
-        // fallback to permission-based checks for backward compatibility.
         const userPermissions = permissions || [];
         const assignedMenuNames = new Set(allowedMenus || []);
         const hasAssignedMenus = assignedMenuNames.size > 0;
 
-        return sortMenusByRequestedOrder(allMenus.filter(menu =>
-            !menu.disabled &&
-            !menu.superAdminOnly &&
-            (
-                menu.alwaysVisible ||
-                (hasAssignedMenus
-                    ? !!menu.menuKey && assignedMenuNames.has(menu.menuKey)
-                    : (!menu.permission || userPermissions.some(permission => permission.name === menu.permission))
-                )
-            )
-        ));
+        const canAccess = (entry) => {
+            if (!entry) return false;
+            if (auth.user.is_super_admin) return true;
+            if (entry.superAdminOnly) return false;
+            if (entry.alwaysVisible && !entry.menuKey && !entry.permission) return true;
+            if (hasAssignedMenus) {
+                return !!entry.menuKey && assignedMenuNames.has(entry.menuKey);
+            }
+            return !entry.permission || userPermissions.some((permission) => permission.name === entry.permission);
+        };
+
+        const withFilteredChildren = (menus) => menus
+            .map((menu) => {
+                if (!menu.children) return menu;
+                const children = menu.children.filter((child) => canAccess(child));
+                return { ...menu, children };
+            })
+            .filter((menu) => {
+                if (menu.disabled) return false;
+                if (menu.children) return menu.children.length > 0 || canAccess(menu);
+                return canAccess(menu);
+            });
+
+        if (auth.user.is_super_admin) {
+            return sortMenusByRequestedOrder(withFilteredChildren(allMenus.filter((menu) => !menu.disabled)));
+        }
+
+        return sortMenusByRequestedOrder(withFilteredChildren(allMenus));
     }, [auth, permissions, allowedMenus]);
 
     const handleLogout = () => {
@@ -318,8 +282,8 @@ export default function SidebarLayout({ children }) {
                         <div className={`flex-shrink-0 flex items-center justify-center px-4 mb-8 transition-all duration-700 ease-out transform ${sidebarOpen ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-8 opacity-0 scale-90'
                             }`} style={{ transitionDelay: sidebarOpen ? '200ms' : '0ms' }}>
                             <CompanyLogo
-                                alt="Company Logo"
-                                className="h-24 w-auto max-w-[220px] object-contain"
+                                alt="MANJURI ENTERPRISE"
+                                className="text-xl text-center px-2"
                             />
                         </div>
 
@@ -502,8 +466,8 @@ export default function SidebarLayout({ children }) {
                     <div className="flex-1 flex flex-col pt-5 pb-4 overflow-y-auto">
                         <div className="flex items-center justify-center flex-shrink-0 px-4 mb-8">
                             <CompanyLogo
-                                alt="Company Logo"
-                                className="h-28 w-auto max-w-[220px] object-contain"
+                                alt="MANJURI ENTERPRISE"
+                                className="text-xl text-center px-2"
                             />
                         </div>
                         <nav className="flex-1 px-2 space-y-2">

@@ -12,9 +12,13 @@ export default function Create({ flash }) {
         delivery_address: '',
         pincode: '',
         location: '',
+        state: '',
+        state_code: '',
         alternate_mobile: '',
         source: '',
         gst_number: '',
+        is_gst_registered: false,
+        opening_balance: '0',
         is_active: true,
     });
 
@@ -241,6 +245,25 @@ export default function Create({ flash }) {
                                     ))}
                                 </select>
                                 {errors.source && <div className="text-red-600 text-sm mt-1">{errors.source}</div>}
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">State</label>
+                                    <input value={data.state} onChange={(e) => setData('state', e.target.value)} className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md shadow-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">State Code</label>
+                                    <input value={data.state_code} onChange={(e) => setData('state_code', e.target.value)} maxLength={4} className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md shadow-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Opening Balance</label>
+                                    <input type="number" step="0.01" value={data.opening_balance} onChange={(e) => setData('opening_balance', e.target.value)} className="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md shadow-sm" />
+                                </div>
+                                <label className="flex items-center gap-2 text-sm mt-6">
+                                    <input type="checkbox" checked={data.is_gst_registered} onChange={(e) => setData('is_gst_registered', e.target.checked)} />
+                                    GST Registered
+                                </label>
                             </div>
 
                             {/* GST Number */}

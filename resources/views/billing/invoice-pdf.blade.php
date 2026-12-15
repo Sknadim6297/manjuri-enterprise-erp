@@ -221,12 +221,12 @@
             $companyEmailLine = trim((string) ($company_email ?? ''));
         @endphp
         <div class="company">
-            <strong>{{ $company_name ?? 'SAYAN SITA BUILDERS' }}</strong><br>
-            {{ $company_address ?? 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312' }}<br>
+            <strong>{{ $company_name ?? 'MANJURI ENTERPRISE' }}</strong><br>
+            {{ $company_address ?? '' }}<br>
             @if(!empty($company_address_2))
                 {{ $company_address_2 }}<br>
             @endif
-            GSTIN/UIN: {{ $company_gstin ?? '19DJZPM9953H1ZZ' }} | STATE NAME: WEST BENGAL, CODE: 19<br>
+            GSTIN/UIN: {{ $company_gstin ?? '' }} | STATE NAME: WEST BENGAL, CODE: 19<br>
             CONTACT: {{ $companyContactLine }}@if($companyEmailLine !== '') | EMAIL: {{ $companyEmailLine }}@endif
         </div>
     </div>
@@ -391,15 +391,15 @@
             <tr>
                 <td style="width: 50%; vertical-align: top;">
                     <strong>Payment Mode:</strong> {{ $payment_mode ?? 'CREDIT' }}<br>
-                    <strong>Godown:</strong> {{ $godown ?? 'CHALITAPARA' }}<br>
-                    <strong>Transport:</strong> {{ $transport ?? 'VAN (SELF)' }}
+                    <strong>Godown:</strong> {{ $godown ?? '' }}<br>
+                    <strong>Transport:</strong> {{ $transport ?? '' }}
                 </td>
                 <td style="width: 50%; vertical-align: top;">
-                    <strong>Bank:</strong> {{ $bank ?? 'Development Bank of Singapore' }}<br>
-                    <strong>Account No:</strong> {{ $account_no ?? '8828210000007429' }}<br>
-                    <strong>IFSC:</strong> {{ $ifsc ?? 'DBSS0IN0828' }}<br>
-                    <strong>Branch:</strong> {{ $branch ?? 'KOLKATA MAIN BRANCH' }}<br>
-                    <strong>Account Type:</strong> {{ $account_type ?? 'Trade & Forex CURRENT ACCOUNT' }}
+                    <strong>Bank:</strong> {{ $bank ?? '' }}<br>
+                    <strong>Account No:</strong> {{ $account_no ?? '' }}<br>
+                    <strong>IFSC:</strong> {{ $ifsc ?? '' }}<br>
+                    <strong>Branch:</strong> {{ $branch ?? '' }}<br>
+                    <strong>Account Type:</strong> {{ $account_type ?? '' }}
                     @php
                         $invoiceLogoPath = trim((string) ($invoice_logo ?? ''));
                         if (str_starts_with($invoiceLogoPath, '/storage/')) {

@@ -6,13 +6,19 @@ import { route } from '@/utils/route';
 export default function Create({ flash }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
+        email: '',
         mobile_number: '',
         address: '',
+        shipping_address: '',
         pincode: '',
         location: '',
+        state: '',
+        state_code: '',
         alternate_mobile: '',
         supply_of_goods: '',
         gst_number: '',
+        is_gst_registered: false,
+        opening_balance: '0',
         is_active: true
     });
 
@@ -178,8 +184,34 @@ export default function Create({ flash }) {
 
                             {/* GST Number */}
                             <div className="md:col-span-2">
+                                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email</label>
+                                        <input type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Shipping Address</label>
+                                        <input value={data.shipping_address} onChange={(e) => setData('shipping_address', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State</label>
+                                        <input value={data.state} onChange={(e) => setData('state', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State Code</label>
+                                        <input value={data.state_code} onChange={(e) => setData('state_code', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" maxLength={4} />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Opening Balance</label>
+                                        <input type="number" step="0.01" value={data.opening_balance} onChange={(e) => setData('opening_balance', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+                                    </div>
+                                    <label className="flex items-center gap-2 text-sm mt-6">
+                                        <input type="checkbox" checked={data.is_gst_registered} onChange={(e) => setData('is_gst_registered', e.target.checked)} />
+                                        GST Registered
+                                    </label>
+                                </div>
                                 <label htmlFor="gst_number" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                    GST Number <span className="text-red-500">*</span>
+                                    GST Number <span className="text-gray-400 text-xs">(optional for unregistered)</span>
                                 </label>
                                 <input
                                     type="text"

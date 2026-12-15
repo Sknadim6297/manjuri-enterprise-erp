@@ -6,8 +6,8 @@ import { Head } from '@inertiajs/react';
 export default function Dashboard({ 
     todayRevenue = 0, 
     revenueChange = 0, 
-    todayServices = 0, 
-    servicesChange = 0, 
+    todaySales = 0, 
+    salesChange = 0, 
     todayPurchases = 0, 
     purchasesChange = 0, 
     totalCustomers = 0, 
@@ -31,18 +31,18 @@ export default function Dashboard({
             description: 'vs yesterday'
         },
         {
-            id: 'today-services',
-            name: 'Today Service Done',
-            value: todayServices.toString(),
+            id: 'today-sales',
+            name: 'Today Sales',
+            value: todaySales.toString(),
             icon: (
                 <svg className="w-8 h-8 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
             ),
-            change: `${servicesChange > 0 ? '+' : ''}${servicesChange}`,
-            changeType: servicesChange >= 0 ? 'increase' : 'decrease',
+            change: `${salesChange > 0 ? '+' : ''}${salesChange}`,
+            changeType: salesChange >= 0 ? 'increase' : 'decrease',
             bgGradient: 'from-primary-500 to-primary-600',
-            description: 'services completed'
+            description: 'invoices today'
         },
         {
             id: 'today-purchases',
@@ -72,7 +72,7 @@ export default function Dashboard({
             bgGradient: 'from-orange-500 to-red-500',
             description: 'total registered'
         }
-    ], [todayRevenue, revenueChange, todayServices, servicesChange, todayPurchases, purchasesChange, totalCustomers, customersChange]);
+    ], [todayRevenue, revenueChange, todaySales, salesChange, todayPurchases, purchasesChange, totalCustomers, customersChange]);
 
     // Memoized recent activities with icons
     const activitiesWithIcons = useMemo(() => 

@@ -21,17 +21,23 @@ class Customer extends Model
         'delivery_address',
         'pincode',
         'location',
+        'state',
+        'state_code',
         'alternate_mobile',
         'date',
         'time',
         'source',
         'gst_number',
+        'is_gst_registered',
+        'opening_balance',
         'is_active'
     ];
 
     protected $casts = [
         'date' => 'date',
-        'is_active' => 'boolean'
+        'is_active' => 'boolean',
+        'is_gst_registered' => 'boolean',
+        'opening_balance' => 'decimal:2',
     ];
 
     // Auto-generate customer ID and set date/time before saving

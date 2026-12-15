@@ -8,7 +8,6 @@ use App\Models\Invoice;
 use App\Models\PurchaseBill;
 use App\Models\Customer;
 use App\Models\ActivityLog;
-use App\Models\InvoiceServiceItem;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
@@ -36,20 +35,15 @@ class DashboardController extends Controller
             $revenueChange = 100;
         }
         
-        // Get today's service quantity completed (from service line items)
-        $todayServicesCount = InvoiceServiceItem::whereHas('invoice', function ($query) use ($today) {
-                $query->whereDate('invoice_date', $today)
-                    ->where('payment_status', '!=', 'cancelled');
-            })
-            ->sum('quantity');
-        
-        // Get yesterday's services for comparison
-        $yesterdayServicesCount = InvoiceServiceItem::whereHas('invoice', function ($query) use ($yesterday) {
-                $query->whereDate('invoice_date', $yesterday)
-                    ->where('payment_status', '!=', 'cancelled');
-            })
-            ->sum('quantity');
-        $servicesChange = (float) $todayServicesCount - (float) $yesterdayServicesCount;
+        // Today's sales invoices (construction services metric removed from dashboard)
+        $todaySalesCount = Invoice::whereDate('invoice_date', $today)
+            ->where('payment_status', '!=', 'cancelled')
+            ->count();
+
+        $yesterdaySalesCount = Invoice::whereDate('invoice_date', $yesterday)
+            ->where('payment_status', '!=', 'cancelled')
+            ->count();
+        $salesChange = $todaySalesCount - $yesterdaySalesCount;
         
         // Get today's purchase bills from PO Date (business date)
         $todayPurchasesCount = PurchaseBill::whereDate('po_date', $today)
@@ -92,8 +86,11 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard', [
             'todayRevenue' => $todayRevenue,
             'revenueChange' => $revenueChange,
-            'todayServices' => (float) $todayServicesCount,
-            'servicesChange' => $servicesChange,
+            'todaySales' => $todaySalesCount,
+            'salesChange' => $salesChange,
+            // Legacy keys kept empty so old frontend builds do not break mid-deploy
+            'todayServices' => 0,
+            'servicesChange' => 0,
             'todayPurchases' => $todayPurchasesCount,
             'purchasesChange' => $purchasesChange,
             'totalCustomers' => $totalCustomers,

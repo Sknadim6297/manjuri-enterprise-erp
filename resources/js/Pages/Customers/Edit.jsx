@@ -12,9 +12,13 @@ export default function Edit({ customer, flash }) {
         delivery_address: customer.delivery_address || '',
         pincode: customer.pincode || '',
         location: customer.location || '',
+        state: customer.state || '',
+        state_code: customer.state_code || '',
         alternate_mobile: customer.alternate_mobile || '',
         source: customer.source || '',
         gst_number: customer.gst_number || '',
+        is_gst_registered: !!customer.is_gst_registered,
+        opening_balance: String(customer.opening_balance ?? 0),
         is_active: customer.is_active ?? true,
     });
 
@@ -245,6 +249,25 @@ export default function Edit({ customer, flash }) {
                                     )}
                                 </div>
 
+                                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State</label>
+                                        <input value={data.state} onChange={(e) => setData('state', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State Code</label>
+                                        <input value={data.state_code} onChange={(e) => setData('state_code', e.target.value)} maxLength={4} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Opening Balance</label>
+                                        <input type="number" step="0.01" value={data.opening_balance} onChange={(e) => setData('opening_balance', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white" />
+                                    </div>
+                                    <label className="flex items-center gap-2 text-sm mt-8">
+                                        <input type="checkbox" checked={data.is_gst_registered} onChange={(e) => setData('is_gst_registered', e.target.checked)} className="rounded border-gray-300 text-primary-600" />
+                                        GST Registered
+                                    </label>
+                                </div>
+
                                 {/* GST Number */}
                                 <div className="md:col-span-2">
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -261,9 +284,6 @@ export default function Edit({ customer, flash }) {
                                     {errors.gst_number && (
                                         <p className="text-red-500 text-sm mt-1">{errors.gst_number}</p>
                                     )}
-                                    <p className="text-gray-500 text-sm mt-1">
-                                        Format: 22AAAAA0000A1Z5 (15 characters)
-                                    </p>
                                 </div>
 
                                 {/* Active Status */}

@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Setting;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class SettingsSeeder extends Seeder
@@ -13,117 +12,147 @@ class SettingsSeeder extends Seeder
      */
     public function run(): void
     {
-        // Company Information Settings
         Setting::updateOrCreate(
             ['key' => 'company_name'],
             [
-                'value' => 'SAYAN SITA BUILDERS',
-                'description' => 'Company Name'
+                'value' => 'MANJURI ENTERPRISE',
+                'description' => 'Company Name',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'company_address'],
             [
-                'value' => 'Chalitapara, Ajodhya, Shyampur, Howrah – 711312',
-                'description' => 'Company Address'
+                'value' => '',
+                'description' => 'Company Address',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_address_2'],
+            [
+                'value' => '',
+                'description' => 'Company Address Line 2',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'company_phone_1'],
             [
-                'value' => '6289249399',
-                'description' => 'Company Primary Phone Number'
+                'value' => '',
+                'description' => 'Company Primary Phone Number',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'company_phone_2'],
             [
-                'value' => '9609142692',
-                'description' => 'Company Secondary Phone Number'
+                'value' => '',
+                'description' => 'Company Secondary Phone Number',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'company_phone_3'],
             [
-                'value' => '9732771768',
-                'description' => 'Company Tertiary Phone Number'
+                'value' => '',
+                'description' => 'Company Tertiary Phone Number',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_email'],
+            [
+                'value' => '',
+                'description' => 'Company Email',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_gstin'],
+            [
+                'value' => '',
+                'description' => 'Company GSTIN',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'company_logo'],
             [
-                'value' => '/images/sayan-sita-logo.png',
-                'description' => 'Company Logo URL (used on login page and throughout system)'
+                'value' => '',
+                'description' => 'Company Logo URL (unused — text branding only)',
             ]
         );
 
-        // Billing Settings (existing defaults)
         Setting::updateOrCreate(
             ['key' => 'payment_mode'],
             [
                 'value' => 'CREDIT',
-                'description' => 'Default Payment Mode'
+                'description' => 'Default Payment Mode',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'godown'],
             [
-                'value' => 'CHALITAPARA',
-                'description' => 'Default Godown/Warehouse'
+                'value' => '',
+                'description' => 'Default Godown/Warehouse',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'transport'],
             [
-                'value' => 'VAN (SELF)',
-                'description' => 'Default Transport Mode'
+                'value' => '',
+                'description' => 'Default Transport Mode',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'bank'],
             [
-                'value' => 'Development Bank of Singapore',
-                'description' => 'Bank Name'
+                'value' => '',
+                'description' => 'Bank Name',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'account_no'],
             [
-                'value' => '8828210000007429',
-                'description' => 'Bank Account Number'
+                'value' => '',
+                'description' => 'Bank Account Number',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'ifsc'],
             [
-                'value' => 'DBSS0IN0828',
-                'description' => 'IFSC Code'
+                'value' => '',
+                'description' => 'IFSC Code',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'branch'],
             [
-                'value' => 'KOLKATA MAIN BRANCH',
-                'description' => 'Bank Branch'
+                'value' => '',
+                'description' => 'Bank Branch',
             ]
         );
 
         Setting::updateOrCreate(
             ['key' => 'account_type'],
             [
-                'value' => 'Trade & Forex CURRENT ACCOUNT',
-                'description' => 'Bank Account Type'
+                'value' => '',
+                'description' => 'Bank Account Type',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'invoice_logo'],
+            [
+                'value' => '',
+                'description' => 'Invoice logo (unused — text branding only)',
             ]
         );
     }

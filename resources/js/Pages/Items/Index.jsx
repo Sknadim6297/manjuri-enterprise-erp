@@ -31,11 +31,11 @@ export default function Index({     items, filters }) {
 
     return (
         <SidebarLayout>
-            <Head title="Item Master" />
+            <Head title="Product Master" />
             <div className="p-6">
                 <div className="mb-6 flex justify-between items-center">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Item Master</h1>
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Product Master</h1>
                         <p className="text-gray-600 dark:text-gray-400 mt-2">Manage all items for purchase and billing.</p>
                     </div>
                     <Link href={route('items.create')} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">

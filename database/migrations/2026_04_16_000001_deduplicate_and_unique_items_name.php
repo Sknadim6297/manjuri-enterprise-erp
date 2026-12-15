@@ -64,6 +64,19 @@ return new class extends Migration
 
     private function hasIndex(string $table, string $indexName): bool
     {
+        $driver = Schema::getConnection()->getDriverName();
+
+        if ($driver === 'sqlite') {
+            $indexes = DB::select('PRAGMA index_list(' . $table . ')');
+            foreach ($indexes as $index) {
+                if (($index->name ?? null) === $indexName) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         return ! empty(DB::select(
             'SHOW INDEX FROM `' . $table . '` WHERE Key_name = ?',
             [$indexName]

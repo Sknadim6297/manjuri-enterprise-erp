@@ -89,9 +89,9 @@
 </head>
 <body>
     <div class="header">
-        <img src="{{ public_path('images/sayan-sita-logo.png') }}" alt="Sayan Sita Builders" style="height: 60px; width: auto; margin-bottom: 10px;">
+        
         <div class="title">Activity Logs Report</div>
-        <div class="subtitle">Sayan Sita Builders - User & Admin Activity Monitoring</div>
+        <div class="subtitle">MANJURI ENTERPRISE - User & Admin Activity Monitoring</div>
         <div class="meta-info">
             Generated on: {{ now()->format('F j, Y \a\t g:i A') }} | 
             Total Records: {{ count($logs) }}

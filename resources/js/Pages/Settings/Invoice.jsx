@@ -10,13 +10,13 @@ export default function InvoiceSettings(props) {
     const { data, setData, patch, processing, errors, reset } = useForm({
         payment_tc: props.payment_tc || '',
         payment_mode: props.payment_mode || 'CREDIT',
-        godown: props.godown || 'CHALITAPARA',
-        transport: props.transport || 'VAN (SELF)',
-        bank: props.bank || 'Development Bank of Singapore',
-        account_no: props.account_no || '8828210000007429',
-        ifsc: props.ifsc || 'DBSS0IN0828',
-        branch: props.branch || 'KOLKATA MAIN BRANCH',
-        account_type: props.account_type || 'Trade & Forex CURRENT ACCOUNT',
+        godown: props.godown || '',
+        transport: props.transport || '',
+        bank: props.bank || '',
+        account_no: props.account_no || '',
+        ifsc: props.ifsc || '',
+        branch: props.branch || '',
+        account_type: props.account_type || '',
         invoice_logo: null,
     });
 
