@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'permission' => \App\Http\Middleware\CheckPermission::class,
+            'report_access' => \App\Http\Middleware\EnsureReportAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -104,9 +104,10 @@ export default function SidebarLayout({ children }) {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-6m3 6V7m3 10v-3m5 7H4a1 1 0 01-1-1V4a1 1 0 011-1h16a1 1 0 011 1v16a1 1 0 01-1 1z" />
                     </svg>
                 ),
-                current: route().current('daily-reports.*') || window.location.pathname === '/gst',
+                current: route().current('daily-reports.*') || route().current('reports.*') || window.location.pathname === '/gst',
                 alwaysVisible: true,
                 children: [
+                    { name: 'Financial Reports', href: route('reports.index'), current: route().current('reports.*'), permission: 'daily_reports', menuKey: 'financial_reports' },
                     { name: 'Daily Reports', href: route('daily-reports.index'), current: route().current('daily-reports.*'), permission: 'daily_reports', menuKey: 'daily_reports' },
                     { name: 'GST Reports', href: '/gst', current: window.location.pathname === '/gst', permission: 'gst_management', menuKey: 'gst_management' },
                 ],

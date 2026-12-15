@@ -24,6 +24,9 @@ class Invoice extends Model
 
     protected $fillable = [
         'invoice_number',
+        'document_type',
+        'original_invoice_id',
+        'return_of_invoice_id',
         'invoice_date',
         'financial_year',
         'customer_id',
@@ -113,6 +116,37 @@ class Invoice extends Model
     public function productItems(): HasMany
     {
         return $this->hasMany(InvoiceProductItem::class);
+    }
+
+    public function creditNoteItems(): HasMany
+    {
+        return $this->hasMany(CreditNoteItem::class);
+    }
+
+    public function returnOfInvoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class, 'return_of_invoice_id');
+    }
+
+    public function originalInvoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class, 'original_invoice_id');
+    }
+
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'return_of_invoice_id')
+            ->where('document_type', 'credit_note');
+    }
+
+    public function isCreditNote(): bool
+    {
+        return $this->document_type === 'credit_note';
+    }
+
+    public function isSalesInvoice(): bool
+    {
+        return in_array($this->document_type, [null, '', 'tax_invoice', 'bill_of_supply'], true);
     }
 
     public function payments(): HasMany

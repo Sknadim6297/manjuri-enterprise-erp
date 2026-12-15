@@ -13,6 +13,9 @@ class PurchaseBill extends Model
 
     protected $fillable = [
         'po_number',
+        'document_type',
+        'original_purchase_bill_id',
+        'return_of_purchase_bill_id',
         'inv_cha_no',
         'supplier_invoice_number',
         'supplier_invoice_date',
@@ -106,6 +109,21 @@ class PurchaseBill extends Model
     public function purchaseBillItems()
     {
         return $this->hasMany(PurchaseBillItem::class);
+    }
+
+    public function purchaseReturnItems()
+    {
+        return $this->hasMany(PurchaseReturnItem::class);
+    }
+
+    public function returnOfPurchaseBill(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseBill::class, 'return_of_purchase_bill_id');
+    }
+
+    public function isDebitNote(): bool
+    {
+        return $this->document_type === 'debit_note';
     }
 
     /**

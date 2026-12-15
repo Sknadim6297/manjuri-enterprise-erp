@@ -7,6 +7,10 @@ use Illuminate\Database\Seeder;
 
 class SettingsSeeder extends Seeder
 {
+    private const COMPOSED_ADDRESS = 'Village Khagrabani, P.O. Darua, Dist. Purba Medinipur, PIN 721401';
+
+    private const DEFAULT_DECLARATION = 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.';
+
     /**
      * Run the database seeds.
      */
@@ -21,10 +25,50 @@ class SettingsSeeder extends Seeder
         );
 
         Setting::updateOrCreate(
+            ['key' => 'company_village'],
+            [
+                'value' => 'Khagrabani',
+                'description' => 'Company village',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_post_office'],
+            [
+                'value' => 'Darua',
+                'description' => 'Company post office',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_district'],
+            [
+                'value' => 'Purba Medinipur',
+                'description' => 'Company district',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_pin'],
+            [
+                'value' => '721401',
+                'description' => 'Company PIN code',
+            ]
+        );
+
+        Setting::updateOrCreate(
             ['key' => 'company_address'],
             [
-                'value' => '',
+                'value' => self::COMPOSED_ADDRESS,
                 'description' => 'Company Address',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_addresses'],
+            [
+                'value' => json_encode([self::COMPOSED_ADDRESS]),
+                'description' => 'Company address list (JSON)',
             ]
         );
 
@@ -37,9 +81,25 @@ class SettingsSeeder extends Seeder
         );
 
         Setting::updateOrCreate(
+            ['key' => 'company_state'],
+            [
+                'value' => 'West Bengal',
+                'description' => 'Company State (place of supply / GST)',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_state_code'],
+            [
+                'value' => '19',
+                'description' => 'Company State Code (2-digit GST)',
+            ]
+        );
+
+        Setting::updateOrCreate(
             ['key' => 'company_phone_1'],
             [
-                'value' => '',
+                'value' => '9932699883',
                 'description' => 'Company Primary Phone Number',
             ]
         );
@@ -63,7 +123,7 @@ class SettingsSeeder extends Seeder
         Setting::updateOrCreate(
             ['key' => 'company_email'],
             [
-                'value' => '',
+                'value' => 'skmasud78690@gmail.com',
                 'description' => 'Company Email',
             ]
         );
@@ -71,24 +131,64 @@ class SettingsSeeder extends Seeder
         Setting::updateOrCreate(
             ['key' => 'company_gstin'],
             [
-                'value' => '',
+                'value' => '19CMDPS6689E1ZD',
                 'description' => 'Company GSTIN',
             ]
         );
 
         Setting::updateOrCreate(
-            ['key' => 'company_state'],
+            ['key' => 'company_pan'],
             [
                 'value' => '',
-                'description' => 'Company State (place of supply / GST)',
+                'description' => 'Company PAN',
             ]
         );
 
         Setting::updateOrCreate(
-            ['key' => 'company_state_code'],
+            ['key' => 'company_declaration'],
+            [
+                'value' => self::DEFAULT_DECLARATION,
+                'description' => 'Invoice declaration text',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_jurisdiction'],
             [
                 'value' => '',
-                'description' => 'Company State Code (2-digit GST)',
+                'description' => 'Exclusive jurisdiction clause for invoices',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'authorised_signatory_label'],
+            [
+                'value' => 'Authorised Signatory',
+                'description' => 'Signature block label on invoices',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'invoice_number_format'],
+            [
+                'value' => '{n}/{fy}',
+                'description' => 'Invoice number format ({n} = sequence, {fy} = financial year)',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'invoice_sequence_start'],
+            [
+                'value' => '1',
+                'description' => 'Starting invoice sequence number',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'use_text_branding'],
+            [
+                'value' => 'true',
+                'description' => 'Use text-only branding (no logo)',
             ]
         );
 

@@ -17,6 +17,8 @@ export default function InvoiceSettings(props) {
         ifsc: props.ifsc || '',
         branch: props.branch || '',
         account_type: props.account_type || '',
+        invoice_number_format: props.invoice_number_format || '{n}/{fy}',
+        invoice_sequence_start: props.invoice_sequence_start ?? 1,
         invoice_logo: null,
     });
 
@@ -35,6 +37,8 @@ export default function InvoiceSettings(props) {
             ifsc: data.ifsc || '',
             branch: data.branch || '',
             account_type: data.account_type || '',
+            invoice_number_format: data.invoice_number_format || '{n}/{fy}',
+            invoice_sequence_start: data.invoice_sequence_start || 1,
         };
 
         console.log('Form Data being sent:', formPayload);
@@ -78,6 +82,33 @@ export default function InvoiceSettings(props) {
 
                 <div className="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg max-w-4xl">
                     <form onSubmit={handleSubmit} className="p-6 space-y-8">
+                        <div className="border-b border-gray-200 dark:border-gray-700 pb-8">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Invoice Numbering</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Number Format</label>
+                                    <input
+                                        type="text"
+                                        value={data.invoice_number_format}
+                                        onChange={(e) => setData('invoice_number_format', e.target.value)}
+                                        placeholder="{n}/{fy}"
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Use {'{n}'} for sequence and {'{fy}'} for financial year.</p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Sequence Start</label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        value={data.invoice_sequence_start}
+                                        onChange={(e) => setData('invoice_sequence_start', parseInt(e.target.value, 10) || 1)}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
                         <div className="border-b border-gray-200 dark:border-gray-700 pb-8">
                             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Payment Terms & Conditions</h2>
                             <textarea

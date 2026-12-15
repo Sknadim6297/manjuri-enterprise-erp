@@ -125,15 +125,18 @@ class InventoryService
         ?float $unitCost = null
     ): StockMovement {
         return DB::transaction(function () use ($item, $unit, $quantityDelta, $movementType, $referenceType, $referenceId, $notes, $allowNegative, $unitCost) {
-            $qty = $this->assertQuantityAllowed($unit, abs($quantityDelta));
-            $this->assertItemUnitAllowed($item, $unit);
+            $item = $item->fresh() ?? $item;
+            [$ledgerUnit, $signed, $conversionSnapshot, $inputUnit] = $this->normalizeMovementQuantity($item, $unit, $quantityDelta);
 
-            $signed = $quantityDelta < 0 ? -$qty : $qty;
-            $stock = $this->getOrCreateStock($item, $unit, true);
+            $qty = $this->assertQuantityAllowed($inputUnit, abs($quantityDelta));
+            $this->assertItemUnitAllowed($item, $inputUnit);
+
+            $signed = $quantityDelta < 0 ? -abs($signed) : abs($signed);
+            $stock = $this->getOrCreateStock($item, $ledgerUnit, true);
 
             $newQty = (float) $stock->quantity_on_hand + $signed;
             if (! $allowNegative && $newQty < -0.0001) {
-                throw new RuntimeException("Insufficient stock for {$item->name} ({$unit->name}). Available: {$stock->quantity_on_hand}");
+                throw new RuntimeException("Insufficient stock for {$item->name} ({$ledgerUnit->name}). Available: {$stock->quantity_on_hand}");
             }
 
             if ($unitCost !== null && $signed > 0) {
@@ -146,17 +149,23 @@ class InventoryService
             }
 
             $direction = $signed >= 0 ? 'in' : 'out';
+            // DB enum only allows in|out|adjustment — keep semantic type in notes.
             $normalizedType = in_array($movementType, ['in', 'out', 'adjustment'], true)
                 ? $movementType
                 : ($direction === 'in' ? 'in' : 'out');
 
             $stock->quantity_on_hand = round($newQty, 3);
-            $this->applyStockLedgerCounters($stock, $normalizedType, $signed);
+            $this->applyStockLedgerCounters($stock, $movementType, $signed);
             $stock->total_value = round((float) $stock->quantity_on_hand * (float) $stock->unit_cost, 2);
             $stock->last_updated_by = Auth::id();
             $stock->item_name = $item->name;
-            $stock->unit = $unit->name;
+            $stock->unit = $ledgerUnit->name;
             $stock->save();
+
+            $movementNotes = trim(($notes ? $notes.' ' : '').'['.$movementType.']');
+            if ($conversionSnapshot !== null && $inputUnit->id !== $ledgerUnit->id) {
+                $movementNotes .= ' (from '.$qty.' '.$inputUnit->name.')';
+            }
 
             return StockMovement::create([
                 'stock_id' => $stock->id,
@@ -166,13 +175,54 @@ class InventoryService
                 'total_cost' => round(abs($signed) * (float) ($unitCost ?? $stock->unit_cost), 2),
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
-                'notes' => trim(($notes ? $notes.' ' : '').'['.$movementType.']'),
+                'notes' => $movementNotes,
                 'created_by' => Auth::id(),
-                'unit_id' => $unit->id,
-                'unit_name' => $unit->name,
+                'unit_id' => $ledgerUnit->id,
+                'unit_name' => $ledgerUnit->name,
+                'conversion_factor_snapshot' => $conversionSnapshot,
                 'direction' => $direction,
             ]);
         });
+    }
+
+    /**
+     * When item has primary, secondary, and conversion_factor, ledger in primary unit only.
+     *
+     * @return array{0: Unit, 1: float, 2: ?float, 3: Unit}
+     */
+    protected function normalizeMovementQuantity(Item $item, Unit $unit, float $quantityDelta): array
+    {
+        if (! $this->hasVerifiedUnitConversion($item)) {
+            return [$unit, $quantityDelta, null, $unit];
+        }
+
+        $primary = Unit::find((int) $item->primary_unit_id);
+        $secondary = Unit::find((int) $item->secondary_unit_id);
+        $factor = (float) $item->conversion_factor;
+
+        if (! $primary || ! $secondary || $factor <= 0) {
+            return [$unit, $quantityDelta, null, $unit];
+        }
+
+        if ($unit->id === $primary->id) {
+            return [$primary, $quantityDelta, $factor, $unit];
+        }
+
+        if ($unit->id === $secondary->id) {
+            return [$primary, $quantityDelta * $factor, $factor, $unit];
+        }
+
+        return [$unit, $quantityDelta, null, $unit];
+    }
+
+    public function hasVerifiedUnitConversion(Item $item): bool
+    {
+        return (bool) (
+            $item->primary_unit_id
+            && $item->secondary_unit_id
+            && $item->conversion_factor !== null
+            && (float) $item->conversion_factor > 0
+        );
     }
 
     /**
@@ -247,8 +297,11 @@ class InventoryService
         $exists = StockMovement::query()
             ->where('reference_type', Item::class)
             ->where('reference_id', $item->id)
-            ->where('movement_type', 'opening')
             ->where('unit_id', $unit->id)
+            ->where(function ($q) {
+                $q->where('notes', 'like', '%[opening]%')
+                    ->orWhere('notes', 'like', 'Opening stock%');
+            })
             ->exists();
 
         if ($exists) {

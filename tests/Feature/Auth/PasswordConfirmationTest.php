@@ -1,32 +1,17 @@
 <?php
 
-use App\Models\User;
+use Illuminate\Support\Facades\Route;
 
-test('confirm password screen can be rendered', function () {
-    $user = User::factory()->create();
+/*
+ * Password confirmation is intentionally disabled for this deployment
+ * (no confirm-password Breeze routes).
+ */
 
-    $response = $this->actingAs($user)->get('/confirm-password');
-
-    $response->assertStatus(200);
+test('password confirmation routes are not registered', function () {
+    expect(Route::has('password.confirm'))->toBeFalse();
 });
 
-test('password can be confirmed', function () {
-    $user = User::factory()->create();
-
-    $response = $this->actingAs($user)->post('/confirm-password', [
-        'password' => 'password',
-    ]);
-
-    $response->assertRedirect();
-    $response->assertSessionHasNoErrors();
-});
-
-test('password is not confirmed with invalid password', function () {
-    $user = User::factory()->create();
-
-    $response = $this->actingAs($user)->post('/confirm-password', [
-        'password' => 'wrong-password',
-    ]);
-
-    $response->assertSessionHasErrors();
+test('confirm-password path is not available', function () {
+    $this->get('/confirm-password')->assertNotFound();
+    $this->post('/confirm-password', ['password' => 'password'])->assertNotFound();
 });

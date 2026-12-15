@@ -15,6 +15,7 @@ use App\Http\Controllers\PurchaseBillController;
 use App\Http\Controllers\SubAdminController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\DailyReportController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UnitController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
@@ -65,6 +66,8 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('permission:purchase_bills')->group(function () {
+        Route::get('purchase-bills/{purchase_bill}/return', [PurchaseBillController::class, 'createReturn'])->name('purchase-bills.return.create');
+        Route::post('purchase-bills/{purchase_bill}/return', [PurchaseBillController::class, 'storeReturn'])->name('purchase-bills.return.store');
         Route::resource('purchase-bills', PurchaseBillController::class);
     });
 
@@ -73,6 +76,9 @@ Route::middleware('auth')->group(function () {
         Route::post('billing/{billing}/payments', [BillingController::class, 'addPayment'])->name('billing.payments.add');
         Route::get('payments/{payment}/receipt', [BillingController::class, 'downloadPaymentReceipt'])->name('payments.receipt');
         Route::post('billing/{billing}/cancel', [BillingController::class, 'cancel'])->name('billing.cancel');
+        Route::get('billing/{billing}/return', [BillingController::class, 'createReturn'])->name('billing.return.create');
+        Route::post('billing/{billing}/return', [BillingController::class, 'storeReturn'])->name('billing.return.store');
+        Route::get('billing/{billing}/credit-note/download', [BillingController::class, 'downloadCreditNote'])->name('billing.credit-note.download');
         Route::resource('billing', BillingController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     });
 
@@ -86,6 +92,25 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:daily_reports')->group(function () {
         Route::get('daily-reports', [DailyReportController::class, 'index'])->name('daily-reports.index');
         Route::get('daily-reports/export', [DailyReportController::class, 'export'])->name('daily-reports.export');
+    });
+
+    Route::prefix('reports')->name('reports.')->middleware('report_access')->group(function () {
+        Route::get('/', [ReportController::class, 'index'])->name('index');
+        Route::get('/sales', [ReportController::class, 'salesSummary'])->name('sales');
+        Route::get('/purchase', [ReportController::class, 'purchaseSummary'])->name('purchase');
+        Route::get('/monthly-sales', [ReportController::class, 'monthlySalesSummary'])->name('monthly-sales');
+        Route::get('/monthly-purchase', [ReportController::class, 'monthlyPurchaseSummary'])->name('monthly-purchase');
+        Route::get('/gst', [ReportController::class, 'gstSummary'])->name('gst');
+        Route::get('/ledger', [ReportController::class, 'partyLedger'])->name('ledger');
+        Route::get('/stock', [ReportController::class, 'stockReport'])->name('stock');
+
+        Route::get('/sales/export', [ReportController::class, 'exportSalesSummary'])->name('sales.export');
+        Route::get('/purchase/export', [ReportController::class, 'exportPurchaseSummary'])->name('purchase.export');
+        Route::get('/monthly-sales/export', [ReportController::class, 'exportMonthlySales'])->name('monthly-sales.export');
+        Route::get('/monthly-purchase/export', [ReportController::class, 'exportMonthlyPurchase'])->name('monthly-purchase.export');
+        Route::get('/gst/export', [ReportController::class, 'exportGstSummary'])->name('gst.export');
+        Route::get('/stock/export', [ReportController::class, 'exportStockReport'])->name('stock.export');
+        Route::get('/ledger/export', [ReportController::class, 'exportPartyLedger'])->name('ledger.export');
     });
 
     Route::middleware('permission:stock_management')->group(function () {

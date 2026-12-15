@@ -12,7 +12,7 @@
 */
 
 pest()->extend(Tests\TestCase::class)
-    ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
+    ->use(Tests\Concerns\FastRefreshDatabase::class)
     ->in('Feature');
 
 /*
@@ -41,7 +41,4 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
-{
-    // ..
-}
+require_once __DIR__.'/Helpers/PhaseFlowHelpers.php';

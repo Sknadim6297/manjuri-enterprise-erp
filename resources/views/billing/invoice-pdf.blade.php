@@ -2,431 +2,391 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Invoice {{ $invoice->invoice_number }}</title>
+    <title>{{ $document_title ?? 'TAX INVOICE' }} {{ $invoice->invoice_number }}</title>
     <style>
+        @page { margin: 8mm 8mm 6mm 8mm; }
+        * { box-sizing: border-box; }
         body {
             font-family: "DejaVu Sans", Arial, sans-serif;
-            font-size: 11px;
-            color: #111827;
-            margin: 12px;
-        }
-        .header-top {
-            text-align: center;
-            border-bottom: 1px solid #111827;
-            padding-bottom: 8px;
-            position: relative;
-        }
-        .title {
-            font-size: 18px;
-            font-weight: bold;
-            letter-spacing: 0.8px;
-            margin-bottom: 4px;
-        }
-        .duplicate {
-            position: absolute;
-            right: 0;
-            top: 0;
-            font-size: 10px;
-            font-weight: bold;
-            border: 1px solid #b91c1c;
-            color: #b91c1c;
-            padding: 2px 8px;
-        }
-        .line {
-            margin-top: 4px;
-            font-size: 10px;
-        }
-        .company {
-            margin-top: 8px;
-            line-height: 1.5;
-            font-size: 10px;
-        }
-        .two-col {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-        }
-        .two-col td {
-            vertical-align: top;
+            font-size: 8px;
+            color: #000;
+            margin: 0;
             padding: 0;
+            background: #fff;
+            line-height: 1.35;
         }
-        .buyer-col {
-            width: 45%;
-            padding-right: 10px;
-        }
-        .meta-col {
-            width: 55%;
-            padding-left: 10px;
-        }
-        .block-title {
+        table { border-collapse: collapse; width: 100%; }
+        td, th { vertical-align: top; padding: 2px 3px; }
+        .bordered td, .bordered th { border: 1px solid #000; }
+        .center { text-align: center; }
+        .right { text-align: right; }
+        .bold { font-weight: bold; }
+        .doc-title {
             font-size: 11px;
             font-weight: bold;
-            margin-bottom: 4px;
-            text-transform: uppercase;
-        }
-        .meta-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 10px;
-        }
-        .meta-table td {
-            padding: 2px 0;
-        }
-        .meta-logo {
-            margin-top: 8px;
-            text-align: left;
-        }
-        .meta-logo img {
-            max-height: 95px;
-            max-width: 170px;
-        }
-        .account-type-logo {
-            margin-top: 8px;
-        }
-        .account-type-logo img {
-            max-height: 100px;
-            max-width: 190px;
-        }
-        .items {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-            table-layout: fixed;
-        }
-        .items th,
-        .items td {
-            border: 1px solid #6b7280;
-            padding: 5px 4px;
-            vertical-align: top;
-            font-size: 9px;
-            word-wrap: break-word;
-            overflow-wrap: anywhere;
-        }
-        .items th {
-            text-transform: uppercase;
-            font-weight: bold;
-            text-align: left;
-        }
-        .right {
-            text-align: right;
-        }
-        .summary-wrap {
-            width: 100%;
-            margin-top: 8px;
-            border-collapse: collapse;
-        }
-        .summary-wrap td {
-            vertical-align: top;
-        }
-        .summary-wrap td:first-child {
-            width: 35%;
-            padding-right: 10px;
-        }
-        .summary-wrap td:last-child {
-            width: 65%;
-        }
-        .summary {
-            width: 92%;
-            margin-left: auto;
-            border-collapse: collapse;
-            font-size: 10px;
-        }
-        .summary td {
-            padding: 3px 0;
-            border-bottom: 1px solid #d1d5db;
-        }
-        .summary td:first-child {
-            white-space: nowrap;
-            padding-right: 10px;
-        }
-        .summary .final td {
-            font-weight: bold;
-            border-top: 1px solid #111827;
-            border-bottom: 1px solid #111827;
-        }
-        .amount-words {
-            margin-top: 8px;
-            font-size: 10px;
-        }
-        .terms {
-            margin-top: 14px;
-            border-top: 1px solid #111827;
-            padding-top: 8px;
-            font-size: 10px;
-            line-height: 1.45;
-        }
-        .page-break {
-            page-break-before: always;
-            break-before: page;
-        }
-        .terms ul {
-            margin: 4px 0 0 16px;
-            padding: 0;
-        }
-        .notes {
-            margin-top: 10px;
-            font-size: 10px;
-        }
-        .sign {
-            width: 100%;
-            margin-top: 20px;
-            border-collapse: collapse;
-        }
-        .sign td {
-            width: 50%;
             text-align: center;
-            padding-top: 34px;
-            font-size: 10px;
-            border-top: 1px solid #111827;
+            letter-spacing: 0.5px;
+            padding: 4px 0;
+            border: 1px solid #000;
+            border-bottom: none;
         }
-        .footer {
-            margin-top: 10px;
-            text-align: center;
-            font-size: 9px;
-            color: #6b7280;
+        .watermark {
+            position: fixed;
+            top: 40%;
+            left: 15%;
+            font-size: 42px;
+            color: rgba(200, 0, 0, 0.18);
+            font-weight: bold;
+            transform: rotate(-30deg);
+            z-index: -1;
         }
+        .amount-words { font-weight: bold; font-size: 8px; }
+        .small { font-size: 7px; }
+        .sign-block { height: 42px; }
+        .no-break { page-break-inside: avoid; }
     </style>
 </head>
 <body>
-    <div class="header-top">
-        @if(($copy_type ?? 'customer') === 'duplicate')
-            <div class="duplicate">DUPLICATE</div>
-        @else
-            <div class="duplicate" style="border-color:#111827;color:#111827;">ORIGINAL</div>
-        @endif
-        <div class="title">GST INVOICE</div>
-        @php
-            $rawCertificationText = trim((string) ($invoice_certification_text ?? ''));
-            $certificationLines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $rawCertificationText) ?: []), function ($line) {
-                return $line !== '';
-            }));
-            $certificationHeadline = $certificationLines[0] ?? '';
-            $certificationBody = count($certificationLines) > 1 ? implode(' ', array_slice($certificationLines, 1)) : '';
-        @endphp
-        @if($certificationHeadline !== '')
-            <div class="line"><strong>{{ $certificationHeadline }}</strong></div>
-        @endif
-        @if($certificationBody !== '')
-            <div class="line">{{ $certificationBody }}</div>
-        @endif
-        @php
-            $companyPhones = array_values(array_filter([
-                trim((string) ($company_phone_1 ?? '')),
-                trim((string) ($company_phone_2 ?? '')),
-                trim((string) ($company_phone_3 ?? '')),
-            ], function ($phone) {
-                return $phone !== '';
-            }));
-            $companyContactLine = count($companyPhones) > 0 ? implode(' / ', $companyPhones) : 'N/A';
-            $companyEmailLine = trim((string) ($company_email ?? ''));
-        @endphp
-        <div class="company">
-            <strong>{{ $company_name ?? 'MANJURI ENTERPRISE' }}</strong><br>
-            {{ $company_address ?? '' }}<br>
-            @if(!empty($company_address_2))
-                {{ $company_address_2 }}<br>
-            @endif
-            GSTIN/UIN: {{ $company_gstin ?? '' }} | STATE NAME: WEST BENGAL, CODE: 19<br>
-            CONTACT: {{ $companyContactLine }}@if($companyEmailLine !== '') | EMAIL: {{ $companyEmailLine }}@endif
-        </div>
-    </div>
+    @if($is_cancelled ?? false)
+        <div class="watermark">CANCELLED</div>
+    @endif
 
-    <table class="two-col">
+    @php
+        $formatDate = fn ($d) => $d ? $d->format('d - m - Y') : '';
+        $customer = $invoice->customer;
+        $billName = $customer->name ?? '';
+        $billAddr = $invoice->billing_address ?: ($customer->address ?? '');
+        $shipAddr = $invoice->shipping_address ?: ($customer->delivery_address ?? $billAddr);
+        $custGst = $invoice->customer_gstin ?: ($customer->gst_number ?? $customer->gstin ?? '');
+        $custState = $invoice->customer_state ?: ($customer->state ?? '');
+        $custStateCode = $invoice->customer_state_code ?: ($customer->state_code ?? '');
+        $pos = $invoice->place_of_supply ?: $custState;
+        $posCode = $invoice->place_of_supply_code ?: $custStateCode;
+        $phones = array_values(array_filter([
+            trim((string) ($company_phone_1 ?? '')),
+            trim((string) ($company_phone_2 ?? '')),
+            trim((string) ($company_phone_3 ?? '')),
+        ]));
+        $phoneLine = count($phones) ? 'PHONE NO. '.implode(' / ', $phones) : '';
+        $stateName = trim((string) ($company_state ?? ''));
+        $stateCode = trim((string) ($company_state_code ?? ''));
+        $stateLine = ($stateName !== '' || $stateCode !== '') ? 'State Name : '.$stateName.', Code : '.$stateCode : '';
+    @endphp
+
+    <div class="doc-title">{{ strtoupper($document_title ?? 'TAX INVOICE') }}</div>
+
+    {{-- Company header + meta row 1 --}}
+    <table class="bordered" style="border-top:none;">
         <tr>
-            <td class="buyer-col">
-                <div class="block-title">Buyer (Bill To)</div>
-                <table class="meta-table">
-                    <tr><td><strong>{{ $invoice->customer->name ?? 'N/A' }}</strong></td></tr>
-                    <tr><td>Main Address: {{ $invoice->customer->address ?? 'N/A' }}</td></tr>
-                    <tr><td>Delivery Address: {{ $invoice->customer->delivery_address ?? 'N/A' }}</td></tr>
-                    <tr><td>Mobile: {{ $invoice->customer->mobile_number ?? 'N/A' }}</td></tr>
-                    <tr><td>GSTIN/UIN: {{ $invoice->customer->gst_number ?? $invoice->customer->gstin ?? 'N/A' }}</td></tr>
-                    <tr><td>Email: {{ $invoice->customer->email ?? 'N/A' }}</td></tr>
-                </table>
-            </td>
-            <td class="meta-col">
-                <div class="block-title">Invoice Meta</div>
-                <table class="meta-table">
-                    <tr><td><strong>Invoice Date:</strong> {{ optional($invoice->invoice_date)->format('d/m/Y') }}</td></tr>
-                    <tr><td><strong>Invoice No:</strong> {{ $invoice->invoice_number }}</td></tr>
-                    <tr><td><strong>Status:</strong> {{ strtoupper($invoice->payment_status ?? 'N/A') }}</td></tr>
-                </table>
-                @php
-                    $buyerLogoPath = trim((string) ($buyer_logo ?? ''));
-                    if (str_starts_with($buyerLogoPath, '/storage/')) {
-                        $buyerLogoPath = substr($buyerLogoPath, 9);
-                    } elseif (str_starts_with($buyerLogoPath, 'storage/')) {
-                        $buyerLogoPath = substr($buyerLogoPath, 8);
-                    }
-                @endphp
-                @if($buyerLogoPath !== '' && file_exists(public_path('storage/' . $buyerLogoPath)))
-                    <div class="meta-logo">
-                        <div style="font-size: 10px; font-weight: bold; margin-bottom: 4px;">Buyer Logo</div>
-                        <img src="{{ public_path('storage/' . $buyerLogoPath) }}" alt="Buyer Logo" />
-                    </div>
+            <td colspan="5" style="width:50%; border-top:none;">
+                <span class="bold" style="font-size:9px;">{{ $company_name ?? 'MANJURI ENTERPRISE' }}</span><br>
+                {{ $company_address ?? '' }}<br>
+                @if(!empty($company_address_2))
+                    {{ $company_address_2 }}<br>
                 @endif
+                @if($phoneLine !== '')
+                    {{ $phoneLine }}<br>
+                @endif
+                @if(!empty($company_email))
+                    E-Mail : {{ $company_email }}<br>
+                @endif
+                GSTIN/UIN: {{ $company_gstin ?? '' }}<br>
+                @if($stateLine !== '')
+                    {{ $stateLine }}
+                @endif
+            </td>
+            <td colspan="3" style="width:25%; border-top:none;">
+                <span class="bold">Invoice No.</span><br>
+                {{ $invoice->invoice_number }}
+            </td>
+            <td colspan="4" style="width:25%; border-top:none;">
+                <span class="bold">Dated</span><br>
+                {{ $formatDate($invoice->invoice_date) }}
+            </td>
+        </tr>
+        <tr>
+            <td colspan="5">
+                <span class="bold">Delivery Note</span><br>
+                &nbsp;
+            </td>
+            <td colspan="4">
+                <span class="bold">Mode/Terms of Payment</span><br>
+                {{ $payment_mode ?? '' }}@if(!empty($payment_terms)) — {{ $payment_terms }}@endif
+            </td>
+            <td colspan="3">
+                <span class="bold">Other References</span><br>
+                &nbsp;
+            </td>
+        </tr>
+        <tr>
+            <td colspan="5">
+                <span class="bold">Reference No. &amp; Date.</span><br>
+                {{ $reference_number ?? '' }}
+            </td>
+            <td colspan="7">
+                <span class="bold">Buyer's Order No.</span><br>
+                &nbsp;
             </td>
         </tr>
     </table>
 
-    <table class="items">
+    {{-- Consignee + dispatch --}}
+    <table class="bordered" style="margin-top:-1px;">
+        <tr>
+            <td colspan="5">
+                <span class="bold">Consignee (Ship to)</span><br>
+                <strong>{{ $billName }}</strong><br>
+                {!! nl2br(e($shipAddr)) !!}<br>
+                @if($custGst !== '')
+                    GSTIN/UIN: {{ $custGst }}<br>
+                @endif
+                @if($custState !== '' || $custStateCode !== '')
+                    State Name : {{ $custState }}, Code : {{ $custStateCode }}<br>
+                @endif
+                Place of Supply : {{ $pos }}@if($posCode !== '') ({{ $posCode }})@endif
+            </td>
+            <td colspan="3">
+                <span class="bold">Dispatch Doc No.</span><br>
+                &nbsp;
+            </td>
+            <td colspan="4">
+                <span class="bold">Delivery Note Date</span><br>
+                &nbsp;
+            </td>
+        </tr>
+        <tr>
+            <td colspan="5">
+                &nbsp;
+            </td>
+            <td colspan="3">
+                <span class="bold">Dispatched through</span><br>
+                &nbsp;
+            </td>
+            <td colspan="4">
+                <span class="bold">Destination</span><br>
+                {{ $invoice->delivery_details ?? '' }}
+            </td>
+        </tr>
+    </table>
+
+    {{-- Buyer + terms --}}
+    <table class="bordered" style="margin-top:-1px;">
+        <tr>
+            <td colspan="5">
+                <span class="bold">Buyer (Bill to)</span><br>
+                <strong>{{ $billName }}</strong><br>
+                {!! nl2br(e($billAddr)) !!}<br>
+                @if($custGst !== '')
+                    GSTIN/UIN: {{ $custGst }}<br>
+                @endif
+                @if($custState !== '' || $custStateCode !== '')
+                    State Name : {{ $custState }}, Code : {{ $custStateCode }}
+                @endif
+            </td>
+            <td colspan="7">
+                <span class="bold">Terms of Delivery</span><br>
+                &nbsp;
+            </td>
+        </tr>
+    </table>
+
+    {{-- Line items --}}
+    <table class="bordered items-table" style="margin-top:-1px;">
         <thead>
-            <tr>
-                <th style="width: 5%;">SL No.</th>
-                <th style="width: 30%;">Item Description</th>
-                <th style="width: 11%;">Category</th>
-                <th style="width: 8%;">Unit</th>
-                <th style="width: 11%;">HSN Code</th>
-                <th class="right" style="width: 8%;">Qty</th>
-                <th class="right" style="width: 12%;">Rate/Unit</th>
-                <th class="right" style="width: 8%;">Disc %</th>
-                <th class="right" style="width: 11%;">Amount</th>
+            <tr class="center bold">
+                <th style="width:4%;">Sl<br>No.</th>
+                <th style="width:28%;">Description of Goods</th>
+                <th style="width:10%;">HSN/SAC</th>
+                <th style="width:11%;">Quantity</th>
+                <th style="width:10%;">Rate</th>
+                <th style="width:6%;">per</th>
+                <th style="width:7%;">Disc. %</th>
+                <th style="width:14%;">Amount</th>
             </tr>
         </thead>
         <tbody>
             @forelse($lineItems as $index => $item)
                 <tr>
-                    <td>{{ $index + 1 }}</td>
-                    <td>
-                        <strong>{{ $item['name'] }}</strong>
-                        @if(!empty($item['description']) && $item['description'] !== '-')
-                            <div style="margin-top: 2px; color: #6b7280;">{{ $item['description'] }}</div>
-                        @endif
-                    </td>
-                    <td>{{ $item['category'] ?? '-' }}</td>
-                    <td>{{ $item['unit'] ?? '-' }}</td>
-                    <td>{{ $item['hsn_code'] ?? '-' }}</td>
-                    <td class="right">{{ number_format($item['quantity'], 2) }}</td>
-                    <td class="right">₹ {{ number_format($item['unit_price'], 2) }}</td>
+                    <td class="center">{{ $index + 1 }}</td>
+                    <td>{{ $item['name'] }}</td>
+                    <td class="center">{{ $item['hsn_code'] }}</td>
+                    <td class="right">{{ number_format($item['quantity'], 0) }}</td>
+                    <td class="right">{{ number_format($item['unit_price'], 2) }}</td>
+                    <td class="center">{{ $item['unit'] }}</td>
                     <td class="right">{{ number_format($item['discount_percentage'] ?? 0, 2) }}</td>
-                    <td class="right"><strong>₹ {{ number_format($item['total'], 2) }}</strong></td>
+                    <td class="right">{{ number_format($item['taxable_amount'] ?? $item['total'], 0) }}</td>
                 </tr>
             @empty
-                <tr>
-                    <td colspan="9" style="text-align: center;">No items found</td>
-                </tr>
+                <tr><td colspan="8" class="center">No items</td></tr>
             @endforelse
+            @for($pad = count($lineItems); $pad < 3; $pad++)
+                <tr>
+                    <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                </tr>
+            @endfor
         </tbody>
     </table>
 
-    <table class="summary-wrap">
+    {{-- Taxable subtotal row --}}
+    <table class="bordered" style="margin-top:-1px;">
         <tr>
-            <td>
-                <div class="amount-words"><strong>Amount in Words:</strong> {{ $amount_in_words ?? '' }}</div>
-            </td>
-            <td>
-                <table class="summary">
-                    <tr><td>Gross Total</td><td class="right">₹ {{ number_format($gross_total ?? $invoice->subtotal ?? 0, 2) }}</td></tr>
-                    <tr><td>Delivery Charges</td><td class="right">₹ {{ number_format($delivery_charges ?? 0, 2) }}</td></tr>
-                    <tr><td>Discount ({{ number_format($invoice_discount_percent ?? 0, 2) }}%)</td><td class="right">- ₹ {{ number_format($invoice->discount ?? 0, 2) }}</td></tr>
-                    <tr><td>CGST ({{ number_format(($invoice->cgst_percentage ?? (($invoice->gst_percentage ?? 0) / 2)), 2) }}%)</td><td class="right">₹ {{ number_format($cgst ?? 0, 2) }}</td></tr>
-                    <tr><td>SGST ({{ number_format(($invoice->sgst_percentage ?? (($invoice->gst_percentage ?? 0) / 2)), 2) }}%)</td><td class="right">₹ {{ number_format($sgst ?? 0, 2) }}</td></tr>
-                    <tr class="final"><td>Net Value</td><td class="right">₹ {{ number_format($net_value ?? $invoice->total ?? 0, 2) }}</td></tr>
-                </table>
-            </td>
+            <td colspan="7" class="right">&nbsp;</td>
+            <td class="right">{{ number_format($taxable_total ?? 0, 0) }}</td>
         </tr>
-    </table>
-
-    @if(!empty($invoice->notes))
-        <div class="notes"><strong>Notes:</strong> {{ $invoice->notes }}</div>
-    @endif
-
-    @if(!empty($invoice->payments) && count($invoice->payments) > 0)
-        <div style="margin-top: 12px;">
-            <div class="block-title">Payment History</div>
-            <table class="items" style="margin-top: 4px;">
-                <thead>
-                    <tr>
-                        <th style="width: 20%;">Payment No.</th>
-                        <th style="width: 20%;">Date</th>
-                        <th style="width: 20%;">Method</th>
-                        <th style="width: 20%;">Reference</th>
-                        <th class="right" style="width: 20%;">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($invoice->payments as $payment)
-                        <tr>
-                            <td>{{ $payment->payment_number }}</td>
-                            <td>{{ optional($payment->payment_date)->format('d/m/Y') }}</td>
-                            <td>{{ strtoupper(str_replace('_', ' ', $payment->payment_method)) }}</td>
-                            <td>{{ $payment->transaction_reference ?? '-' }}</td>
-                            <td class="right">₹ {{ number_format($payment->amount, 2) }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
-
-    <div class="terms page-break">
-        <strong>Payment Terms & Conditions</strong>
-        @php
-            $rawTerms = trim((string) ($payment_tc ?? ''));
-            $rawTerms = preg_replace('/\r\n|\r/', "\n", $rawTerms);
-
-            if (strpos($rawTerms, "\n") === false) {
-                $rawTerms = preg_replace('/\s+/', ' ', $rawTerms);
-                $rawTerms = preg_replace('/\s*(After\s+\d+\s*(?:days?|months?)\s*[—-])/', "\n$1", $rawTerms);
-                $rawTerms = preg_replace('/\s*(Interest\s*@)/', "\n$1", $rawTerms);
-                $rawTerms = preg_replace('/\s*(Any\s+dispute)/i', "\n$1", $rawTerms);
-            }
-
-            $paymentTermsLines = array_values(array_filter(array_map('trim', explode("\n", $rawTerms)), function ($line) {
-                return $line !== '';
-            }));
-        @endphp
-
-        @if(count($paymentTermsLines) > 0)
-            <ul>
-                @foreach($paymentTermsLines as $termLine)
-                    <li>{{ $termLine }}</li>
-                @endforeach
-            </ul>
-        @else
-            <div>N/A</div>
-        @endif
-
-        <table class="meta-table" style="margin-top: 8px;">
+        @if(($show_cgst_sgst ?? false))
             <tr>
-                <td style="width: 50%; vertical-align: top;">
-                    <strong>Payment Mode:</strong> {{ $payment_mode ?? 'CREDIT' }}<br>
-                    <strong>Godown:</strong> {{ $godown ?? '' }}<br>
-                    <strong>Transport:</strong> {{ $transport ?? '' }}
-                </td>
-                <td style="width: 50%; vertical-align: top;">
-                    <strong>Bank:</strong> {{ $bank ?? '' }}<br>
-                    <strong>Account No:</strong> {{ $account_no ?? '' }}<br>
-                    <strong>IFSC:</strong> {{ $ifsc ?? '' }}<br>
-                    <strong>Branch:</strong> {{ $branch ?? '' }}<br>
-                    <strong>Account Type:</strong> {{ $account_type ?? '' }}
-                    @php
-                        $invoiceLogoPath = trim((string) ($invoice_logo ?? ''));
-                        if (str_starts_with($invoiceLogoPath, '/storage/')) {
-                            $invoiceLogoPath = substr($invoiceLogoPath, 9);
-                        } elseif (str_starts_with($invoiceLogoPath, 'storage/')) {
-                            $invoiceLogoPath = substr($invoiceLogoPath, 8);
-                        }
-                    @endphp
-                    @if($invoiceLogoPath !== '' && file_exists(public_path('storage/' . $invoiceLogoPath)))
-                        <div class="account-type-logo">
-                            <img src="{{ public_path('storage/' . $invoiceLogoPath) }}" alt="Invoice Logo" />
-                        </div>
-                    @endif
-                </td>
+                <td colspan="2"></td>
+                <td colspan="5" class="right">CGST</td>
+                <td class="right">{{ number_format($cgst ?? 0, 0) }}</td>
             </tr>
-        </table>
-    </div>
-
-    <table class="sign">
-        <tr>
-            <td>CUSTOMER'S SEAL & SIGNATURE</td>
-            <td>AUTHORISED SIGNATORY</td>
+            <tr>
+                <td colspan="2"></td>
+                <td colspan="5" class="right">SGST</td>
+                <td class="right">{{ number_format($sgst ?? 0, 0) }}</td>
+            </tr>
+        @endif
+        @if($show_igst ?? false)
+            <tr>
+                <td colspan="2"></td>
+                <td colspan="5" class="right">IGST</td>
+                <td class="right">{{ number_format($igst ?? 0, 0) }}</td>
+            </tr>
+        @endif
+        @if(($invoice_discount ?? 0) > 0)
+            <tr>
+                <td colspan="2"></td>
+                <td colspan="5" class="right">Discount</td>
+                <td class="right">- {{ number_format($invoice_discount, 0) }}</td>
+            </tr>
+        @endif
+        @if(abs($round_off ?? 0) >= 0.005)
+            <tr>
+                <td colspan="2"></td>
+                <td colspan="5" class="right">Round off</td>
+                <td class="right">{{ number_format($round_off, 0) }}</td>
+            </tr>
+        @endif
+        <tr class="bold">
+            <td colspan="2">Total</td>
+            <td colspan="4" class="right">{{ number_format($total_quantity ?? 0, 0) }}</td>
+            <td></td>
+            <td class="right">{{ number_format($grand_total ?? 0, 0) }}</td>
         </tr>
     </table>
 
-    <div class="footer">
-        Generated on {{ date('M j, Y \a\t g:i A') }} | Thank you for your business.
-    </div>
+    {{-- Amount in words --}}
+    <table class="bordered no-break" style="margin-top:-1px;">
+        <tr>
+            <td colspan="6">
+                <span class="bold">Amount Chargeable (in words)</span><br>
+                <span class="amount-words">{{ $amount_in_words ?? '' }}</span>
+            </td>
+            <td colspan="2" class="right bold small">E. &amp; O.E</td>
+        </tr>
+    </table>
+
+    {{-- HSN summary --}}
+    @if(!empty($hsn_summary) && count($hsn_summary) > 0)
+        <table class="bordered no-break" style="margin-top:6px; font-size:7px;">
+            <tr class="center bold">
+                <td rowspan="2">HSN/SAC</td>
+                <td rowspan="2">Taxable Value</td>
+                @if($show_cgst_sgst ?? false)
+                    <td colspan="2">CGST</td>
+                    <td colspan="2">SGST</td>
+                @endif
+                @if($show_igst ?? false)
+                    <td colspan="2">IGST</td>
+                @endif
+                <td rowspan="2">Total Tax Amount</td>
+            </tr>
+            <tr class="center bold">
+                @if($show_cgst_sgst ?? false)
+                    <td>Rate</td><td>Amount</td>
+                    <td>Rate</td><td>Amount</td>
+                @endif
+                @if($show_igst ?? false)
+                    <td>Rate</td><td>Amount</td>
+                @endif
+            </tr>
+            @php $sumTaxable = 0; $sumCgst = 0; $sumSgst = 0; $sumIgst = 0; $sumTax = 0; @endphp
+            @foreach($hsn_summary as $row)
+                @php
+                    $sumTaxable += $row['taxable_value'];
+                    $sumCgst += $row['cgst_amount'];
+                    $sumSgst += $row['sgst_amount'];
+                    $sumIgst += $row['igst_amount'];
+                    $sumTax += $row['total_tax'];
+                @endphp
+                <tr>
+                    <td class="center">{{ $row['hsn_code'] }}</td>
+                    <td class="right">{{ number_format($row['taxable_value'], 0) }}</td>
+                    @if($show_cgst_sgst ?? false)
+                        <td class="right">{{ number_format((float) $row['cgst_rate'], 2) }}%</td>
+                        <td class="right">{{ number_format($row['cgst_amount'], 0) }}</td>
+                        <td class="right">{{ number_format((float) $row['sgst_rate'], 2) }}%</td>
+                        <td class="right">{{ number_format($row['sgst_amount'], 0) }}</td>
+                    @endif
+                    @if($show_igst ?? false)
+                        <td class="right">{{ number_format((float) $row['igst_rate'], 2) }}%</td>
+                        <td class="right">{{ number_format($row['igst_amount'], 0) }}</td>
+                    @endif
+                    <td class="right">{{ number_format($row['total_tax'], 0) }}</td>
+                </tr>
+            @endforeach
+            <tr class="bold">
+                <td>Total</td>
+                <td class="right">{{ number_format($sumTaxable, 0) }}</td>
+                @if($show_cgst_sgst ?? false)
+                    <td></td>
+                    <td class="right">{{ number_format($sumCgst, 0) }}</td>
+                    <td></td>
+                    <td class="right">{{ number_format($sumSgst, 0) }}</td>
+                @endif
+                @if($show_igst ?? false)
+                    <td></td>
+                    <td class="right">{{ number_format($sumIgst, 0) }}</td>
+                @endif
+                <td class="right">{{ number_format($sumTax, 0) }}</td>
+            </tr>
+            @if(!empty($tax_amount_in_words))
+                <tr>
+                    <td colspan="8">
+                        Tax Amount (in words) : {{ $tax_amount_in_words }}
+                    </td>
+                </tr>
+            @endif
+        </table>
+    @endif
+
+    {{-- Footer --}}
+    <table class="bordered no-break" style="margin-top:6px;">
+        <tr>
+            <td colspan="5">
+                Company's PAN : {{ $company_pan ?? '' }}
+            </td>
+            <td colspan="3" class="right bold">
+                for {{ $company_name ?? 'MANJURI ENTERPRISE' }}
+            </td>
+        </tr>
+        <tr>
+            <td colspan="5">
+                <span class="bold">Declaration</span><br>
+                {{ $company_declaration ?? 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.' }}
+            </td>
+            <td colspan="3" class="center">
+                <div class="sign-block"></div>
+                {{ $authorised_signatory_label ?? 'Authorised Signatory' }}
+            </td>
+        </tr>
+        @if(!empty($company_jurisdiction))
+            <tr>
+                <td colspan="8" class="center bold small">{{ strtoupper($company_jurisdiction) }}</td>
+            </tr>
+        @endif
+        <tr>
+            <td colspan="8" class="center small">This is a Computer Generated Invoice</td>
+        </tr>
+    </table>
 </body>
 </html>

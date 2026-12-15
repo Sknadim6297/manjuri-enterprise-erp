@@ -109,6 +109,15 @@ class MenuSeeder extends Seeder
                 'sort_order' => 11,
                 'is_active' => true,
             ],
+            [
+                'name' => 'financial_reports',
+                'display_name' => 'Financial Reports',
+                'description' => 'Sales, purchase, GST and ledger reports',
+                'route_name' => 'reports.index',
+                'href' => '/reports',
+                'sort_order' => 12,
+                'is_active' => true,
+            ],
         ];
 
         foreach ($menus as $menu) {

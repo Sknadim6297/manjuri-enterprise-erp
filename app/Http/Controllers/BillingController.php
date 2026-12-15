@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\CreditNoteItem;
 use App\Models\Invoice;
+use App\Models\InvoiceProductItem;
 use App\Models\Payment;
 use App\Models\Stock;
 use App\Models\Setting;
@@ -12,6 +14,8 @@ use App\Models\Unit;
 use App\Services\GstCalculationService;
 use App\Services\InventoryService;
 use App\Support\FinancialYear;
+use App\Support\IndianCurrency;
+use App\Support\InvoiceNumberFormatter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,6 +38,10 @@ class BillingController extends Controller
 	public function index(Request $request)
 	{
 		$query = Invoice::with('customer')
+			->where(function ($q) {
+				$q->whereNull('document_type')
+					->orWhereIn('document_type', ['tax_invoice', 'bill_of_supply']);
+			})
 			->select(
 				'id',
 				'invoice_number',
@@ -336,7 +344,27 @@ class BillingController extends Controller
 				->withErrors(['error' => 'Cancelled invoices cannot be edited.']);
 		}
 
+		if ($billing->isCreditNote()) {
+			return redirect()->route('billing.show', $billing->id)
+				->withErrors(['error' => 'Credit notes cannot be edited.']);
+		}
+
 		$billing->load(['customer', 'serviceItems.service', 'productItems.stock.item.category', 'productItems.category']);
+
+		$customers = Customer::select(
+			'id',
+			'name',
+			'email',
+			'mobile_number',
+			'address',
+			'delivery_address',
+			'pincode',
+			'location',
+			'state',
+			'state_code',
+			'gst_number',
+			'is_gst_registered'
+		)->orderBy('name')->get();
 
 		$companyAddressOptions = $this->getCompanyAddressOptions();
 		$existingCategoryIds = $billing->productItems->pluck('category_id')->filter()->unique()->values();
@@ -363,6 +391,7 @@ class BillingController extends Controller
 
 		return Inertia::render('Billing/Edit', [
 			'invoice' => $billing,
+			'customers' => $customers,
 			'categories' => $categories,
 			'units' => $units,
 			'companyAddressOptions' => $companyAddressOptions,
@@ -531,105 +560,324 @@ class BillingController extends Controller
 		}
 	}
 
+	public function createReturn(Invoice $billing)
+	{
+		if ($billing->isCreditNote()) {
+			return redirect()->route('billing.show', $billing->id)
+				->withErrors(['error' => 'Cannot return against a credit note.']);
+		}
+
+		if ($billing->status === 'cancelled' || $billing->cancelled_at) {
+			return redirect()->route('billing.show', $billing->id)
+				->withErrors(['error' => 'Cancelled invoices cannot be returned.']);
+		}
+
+		$billing->load(['customer', 'productItems.stock', 'productItems.item']);
+
+		$lines = $billing->productItems->map(function (InvoiceProductItem $line) {
+			$alreadyReturned = $this->returnedQuantityForLine($line->id);
+			$originalQty = (float) $line->quantity;
+			$returnable = max(0, round($originalQty - $alreadyReturned, 3));
+
+			return [
+				'id' => $line->id,
+				'product_name' => $line->product_name,
+				'unit_name' => $line->unit_name,
+				'quantity' => $originalQty,
+				'quantity_returned_prior' => $alreadyReturned,
+				'quantity_returnable' => $returnable,
+				'unit_price' => (float) $line->unit_price,
+				'total' => (float) $line->total,
+			];
+		})->values();
+
+		return Inertia::render('Billing/Return', [
+			'invoice' => $billing,
+			'lines' => $lines,
+		]);
+	}
+
+	public function storeReturn(Request $request, Invoice $billing)
+	{
+		if ($billing->isCreditNote() || $billing->status === 'cancelled' || $billing->cancelled_at) {
+			throw ValidationException::withMessages(['error' => 'Invalid invoice for sales return.']);
+		}
+
+		$validated = $request->validate([
+			'credit_note_date' => 'required|date',
+			'notes' => 'nullable|string|max:1000',
+			'return_items' => 'required|array|min:1',
+			'return_items.*.invoice_product_item_id' => 'required|exists:invoice_product_items,id',
+			'return_items.*.quantity_returned' => 'required|numeric|min:0.01',
+		]);
+
+		$billing->load(['customer', 'productItems.stock.item']);
+		$linesById = $billing->productItems->keyBy('id');
+		$productRows = [];
+		$creditLinks = [];
+		$grossLines = [];
+		$lineMeta = [];
+
+		foreach ($validated['return_items'] as $index => $row) {
+			$lineId = (int) $row['invoice_product_item_id'];
+			$line = $linesById->get($lineId);
+			if (! $line || (int) $line->invoice_id !== (int) $billing->id) {
+				throw ValidationException::withMessages([
+					"return_items.{$index}.invoice_product_item_id" => 'Line does not belong to this invoice.',
+				]);
+			}
+
+			$qtyReturned = (float) $row['quantity_returned'];
+			$prior = $this->returnedQuantityForLine($lineId);
+			$max = max(0, (float) $line->quantity - $prior);
+			if ($qtyReturned - $max > 0.0001) {
+				throw ValidationException::withMessages([
+					"return_items.{$index}.quantity_returned" => "Return quantity exceeds available (max {$max}).",
+				]);
+			}
+
+			$ratio = (float) $line->quantity > 0 ? $qtyReturned / (float) $line->quantity : 0;
+			$scale = fn (float $v) => round($v * $ratio, 2);
+
+			$grossLines[] = [
+				'quantity' => $qtyReturned,
+				'unit_rate' => (float) $line->unit_price,
+				'discount_amount' => $scale((float) $line->discount_amount),
+				'discount_percentage' => (float) $line->discount_percentage,
+				'gst_classification' => $line->gst_classification,
+				'gst_master_id' => $line->gst_master_id,
+				'gst_percentage' => $line->gst_rate,
+				'cgst_percentage' => $line->cgst_rate,
+				'sgst_percentage' => $line->sgst_rate,
+				'igst_percentage' => $line->igst_rate,
+			];
+
+			$lineMeta[] = [
+				'source_line' => $line,
+				'qty_returned' => $qtyReturned,
+			];
+		}
+
+		$customer = $billing->customer;
+		$headerContext = [
+			'supply_type' => $billing->supply_type,
+			'customer_gstin' => $billing->customer_gstin,
+			'billing_address' => $billing->billing_address,
+			'shipping_address' => $billing->shipping_address,
+			'customer_state' => $billing->customer_state,
+			'customer_state_code' => $billing->customer_state_code,
+			'place_of_supply' => $billing->place_of_supply,
+			'place_of_supply_code' => $billing->place_of_supply_code,
+		];
+
+		$document = $this->calculateGstDocument($grossLines, $billing->supply_type, 0);
+		$totals = $document['totals'];
+		$totalAmount = max(0, round((float) $totals['grand_total'], 2));
+
+		try {
+			$creditNote = DB::transaction(function () use (
+				$billing,
+				$customer,
+				$validated,
+				$headerContext,
+				$document,
+				$totals,
+				$totalAmount,
+				$lineMeta
+			) {
+				$financialYear = FinancialYear::fromDate($validated['credit_note_date']);
+				$creditNumber = $this->allocateCreditNoteNumber($financialYear);
+
+				$creditNote = Invoice::create($this->buildInvoiceAttributes(
+					invoiceNumber: $creditNumber,
+					invoiceDate: $validated['credit_note_date'],
+					financialYear: $financialYear,
+					customer: $customer,
+					headerContext: $headerContext,
+					validated: [
+						'payment_terms' => $billing->payment_terms,
+						'payment_mode' => $billing->payment_mode,
+						'reference_number' => $billing->invoice_number,
+						'delivery_details' => null,
+						'notes' => $validated['notes'] ?? null,
+						'is_gst_document' => $billing->is_gst_document,
+					],
+					totals: $totals,
+					invoiceDiscount: 0,
+					invoiceDiscountPercent: 0,
+					totalAmount: $totalAmount,
+					advancePayment: 0,
+					dueAmount: 0,
+					paymentStatus: 'paid',
+					selectedCompanyAddress: $billing->selected_company_address ?? '',
+					selectedCompanyAddressLabel: $billing->selected_company_address_label ?? 'Address 1',
+					buyerLogoPath: $billing->buyer_logo,
+					roundOff: 0,
+					updating: null
+				) + [
+					'document_type' => 'credit_note',
+					'original_invoice_id' => $billing->id,
+					'return_of_invoice_id' => $billing->id,
+				]);
+
+				foreach ($document['lines'] as $calc) {
+					$meta = $lineMeta[(int) ($calc['index'] ?? 0)] ?? null;
+					if (! $meta) {
+						continue;
+					}
+					/** @var InvoiceProductItem $source */
+					$source = $meta['source_line'];
+
+					$productRow = [
+						'stock_id' => $source->stock_id,
+						'item_id' => $source->item_id,
+						'unit_id' => $source->unit_id,
+						'product_name' => $source->product_name,
+						'unit_name' => $source->unit_name,
+						'hsn_code' => $source->hsn_code,
+						'category_id' => $source->category_id,
+						'gst_master_id' => $source->gst_master_id,
+						'quantity' => $calc['quantity'],
+						'unit_price' => $calc['unit_rate'],
+						'discount_percentage' => $source->discount_percentage,
+						'discount_amount' => $calc['discount_amount'],
+						'gross_amount' => $calc['gross_amount'],
+						'taxable_amount' => $calc['taxable_amount'],
+						'gst_classification' => $calc['gst_classification'],
+						'gst_rate' => $calc['gst_rate'],
+						'cgst_rate' => $calc['cgst_rate'],
+						'sgst_rate' => $calc['sgst_rate'],
+						'igst_rate' => $calc['igst_rate'],
+						'cgst_amount' => $calc['cgst_amount'],
+						'sgst_amount' => $calc['sgst_amount'],
+						'igst_amount' => $calc['igst_amount'],
+						'total_gst' => $calc['total_gst'],
+						'total' => $calc['line_total'],
+					];
+
+					$creditNote->productItems()->create($productRow);
+					CreditNoteItem::create([
+						'invoice_id' => $creditNote->id,
+						'invoice_product_item_id' => $source->id,
+						'quantity_returned' => $meta['qty_returned'],
+					]);
+
+					$stock = Stock::with('item')->find($source->stock_id);
+					$unit = Unit::find($source->unit_id);
+					if ($stock?->item && $unit) {
+						$this->inventoryService->applyMovement(
+							$stock->item,
+							$unit,
+							(float) $meta['qty_returned'],
+							'sales_return',
+							'invoice',
+							(int) $creditNote->id,
+							'Credit note '.$creditNumber.' sales return'
+						);
+					}
+				}
+
+				$billing->total = max(0, round((float) $billing->total - $totalAmount, 2));
+				$billing->due_amount = max(0, round((float) $billing->total - (float) $billing->amount_paid, 2));
+				$billing->updatePaymentStatus();
+
+				return $creditNote;
+			});
+
+			return redirect()->route('billing.show', $creditNote->id)
+				->with('success', 'Credit note created successfully.');
+		} catch (ValidationException $e) {
+			throw $e;
+		} catch (\Throwable $e) {
+			Log::error('Failed to store sales return', ['error' => $e->getMessage()]);
+
+			return back()->withErrors(['error' => 'Failed to create credit note: '.$e->getMessage()]);
+		}
+	}
+
+	public function downloadCreditNote(Invoice $billing)
+	{
+		if (! $billing->isCreditNote()) {
+			return redirect()->route('billing.download', $billing->id);
+		}
+
+		return $this->download($billing);
+	}
+
 	public function download(Invoice $billing)
 	{
 		$copyType = request()->string('copy')->lower()->toString();
 		$copyType = $copyType === 'duplicate' ? 'duplicate' : 'customer';
 
-		$billing->load(['customer', 'serviceItems.service', 'productItems.stock.item.category', 'productItems.category', 'creator', 'payments']);
+		$billing->load(['customer', 'productItems', 'creator']);
 
-		$invoiceDiscountPercent = (float) ($billing->discount_percentage ?? 0);
+		$company = Setting::getCompanySettings();
+		$companyAddress = trim((string) ($billing->selected_company_address ?: $company['company_address'] ?? ''));
 
-		$lineItems = array_merge(
-			($billing->serviceItems ?? collect())->map(function ($item) {
-				return [
-					'type' => 'Service',
-					'name' => $item->service->name ?? 'Service',
-					'description' => $item->service->description ?? '-',
-					'unit' => '-',
-					'hsn_code' => $item->service->hsn_code ?? '-',
-					'quantity' => $item->quantity,
-					'unit_price' => $item->unit_price,
-					'discount' => $item->discount ?? null,
-					'total' => $item->total,
-				];
-			})->toArray(),
-			($billing->productItems ?? collect())->map(function ($item) {
-				return [
-					'type' => 'Product',
-					'name' => $item->product_name ?: ($item->stock->item_name ?? 'Product'),
-					'category' => $item->category->name ?? $item->stock->item->category->name ?? '-',
-					'description' => $item->stock->item_description ?? $item->stock->item->description ?? '-',
-					'unit' => $item->unit_name ?: ($item->stock->unit ?? '-'),
-					'hsn_code' => $item->hsn_code ?: ($item->stock->item->hsn_code ?? '-'),
-					'quantity' => $item->quantity,
-					'unit_price' => $item->unit_price,
-					'discount_percentage' => $item->discount_percentage ?? 0,
-					'discount_amount' => $item->discount_amount ?? 0,
-					'taxable_amount' => $item->taxable_amount ?? null,
-					'total_gst' => $item->total_gst ?? null,
-					'total' => $item->total,
-				];
-			})->toArray()
-		);
+		$lineItems = ($billing->productItems ?? collect())->map(function (InvoiceProductItem $item) {
+			$unitLabel = trim((string) ($item->unit_name ?? ''));
+			if ($unitLabel !== '' && ! str_ends_with($unitLabel, '.')) {
+				$unitLabel .= '.';
+			}
 
-		if ($this->hasPersistedGstTotals($billing)) {
-			$gstAmount = (float) $billing->total_gst;
-			$cgst = (float) $billing->cgst_amount;
-			$sgst = (float) $billing->sgst_amount;
-			$igst = (float) ($billing->igst_amount ?? 0);
-		} else {
-			$cgstPercentage = (float) ($billing->cgst_percentage ?? 0);
-			$sgstPercentage = (float) ($billing->sgst_percentage ?? 0);
-			$gstPercentage = $cgstPercentage + $sgstPercentage;
-			$gstAmount = round((float) ($billing->subtotal ?? 0) * $gstPercentage / 100, 2);
-			$cgst = round((float) ($billing->subtotal ?? 0) * $cgstPercentage / 100, 2);
-			$sgst = round((float) ($billing->subtotal ?? 0) * $sgstPercentage / 100, 2);
-			$igst = 0.0;
-		}
+			return [
+				'name' => $item->product_name ?: 'Product',
+				'hsn_code' => $item->hsn_code ?? '',
+				'quantity' => (float) $item->quantity,
+				'unit_price' => (float) $item->unit_price,
+				'unit' => $unitLabel,
+				'discount_percentage' => (float) ($item->discount_percentage ?? 0),
+				'taxable_amount' => (float) ($item->taxable_amount ?? 0),
+				'total' => (float) ($item->total ?? 0),
+			];
+		})->values()->all();
 
-		$deliveryCharges = $billing->delivery_charges ?? 0;
-		$preTaxSubtotal = (float) ($billing->gross_subtotal ?? $billing->subtotal ?? 0);
-		$grossTotal = round($preTaxSubtotal + $deliveryCharges, 2);
-		$netValue = round(($billing->total ?? 0) + $deliveryCharges, 2);
-		$amountInWords = $this->convertAmountToWords($netValue);
+		$gstAmount = (float) ($billing->total_gst ?? 0);
+		$cgst = (float) ($billing->cgst_amount ?? 0);
+		$sgst = (float) ($billing->sgst_amount ?? 0);
+		$igst = (float) ($billing->igst_amount ?? 0);
+		$taxableTotal = (float) ($billing->taxable_amount ?? 0);
+		$invoiceDiscount = (float) ($billing->discount ?? 0);
+		$roundOff = (float) ($billing->round_off ?? 0);
+		$grandTotal = (float) ($billing->total ?? 0);
+		$totalQuantity = collect($lineItems)->sum('quantity');
 
-		$pdf = Pdf::loadView('billing.invoice-pdf', [
+		$supplyIntra = ($billing->supply_type ?? 'intra') === 'intra';
+		$showCgstSgst = $supplyIntra && ($cgst > 0 || $sgst > 0);
+		$showIgst = ! $supplyIntra && $igst > 0;
+
+		$amountInWords = IndianCurrency::toWords($grandTotal);
+		$taxAmountInWords = $gstAmount > 0 ? IndianCurrency::toWords($gstAmount) : '';
+
+		$pdf = Pdf::loadView('billing.invoice-pdf', array_merge($company, [
 			'invoice' => $billing,
+			'document_title' => $this->resolveDocumentTitle($billing),
 			'copy_type' => $copyType,
+			'is_cancelled' => $billing->status === 'cancelled' || $billing->cancelled_at,
 			'lineItems' => $lineItems,
 			'gst_amount' => $gstAmount,
 			'cgst' => $cgst,
 			'sgst' => $sgst,
 			'igst' => $igst,
-			'delivery_charges' => $deliveryCharges,
-			'gross_total' => $grossTotal,
-			'net_value' => $netValue,
+			'taxable_total' => $taxableTotal,
+			'invoice_discount' => $invoiceDiscount,
+			'round_off' => $roundOff,
+			'grand_total' => $grandTotal,
+			'total_quantity' => $totalQuantity,
+			'show_cgst_sgst' => $showCgstSgst,
+			'show_igst' => $showIgst,
 			'amount_in_words' => $amountInWords,
-			'invoice_discount_percent' => $invoiceDiscountPercent,
-			'buyer_logo' => $billing->buyer_logo ?? null,
-			'invoice_logo' => Setting::getValue('invoice_logo', ''),
-			'company_name' => Setting::getValue('company_name', 'MANJURI ENTERPRISE'),
-			'company_address' => $billing->selected_company_address ?: Setting::getValue('company_address', ''),
-			'company_address_2' => '',
-			'company_phone_1' => Setting::getValue('company_phone_1', ''),
-			'company_phone_2' => Setting::getValue('company_phone_2', ''),
-			'company_phone_3' => Setting::getValue('company_phone_3', ''),
-			'company_email' => Setting::getValue('company_email', ''),
-			'company_gstin' => Setting::getValue('company_gstin', ''),
-			'payment_tc' => $billing->payment_terms ?: Setting::getValue('payment_terms_conditions', 'Billing date: From 5 days between payment. Late payment charges apply as below: After 7 days — 1% Debit Note. After 14 days — 2% Debit Note. After 20 days — 2.5% Debit Note. After 24 days — 2.7% Debit Note. After 30 days — 3% Debit Note. After 2 months — 4% Debit Note. After 3 months — 4.5% Debit Note. Interest @18% p.a. if not paid within 5 days. Any dispute regarding quality/quantity must be raised within 5 days of supply. No claim afterward.'),
-			'payment_mode' => $billing->payment_mode ?: Setting::getValue('payment_mode', 'CREDIT'),
-			'godown' => Setting::getValue('godown', ''),
-			'transport' => Setting::getValue('transport', ''),
-			'bank' => Setting::getValue('bank', ''),
-			'account_no' => Setting::getValue('account_no', ''),
-			'ifsc' => Setting::getValue('ifsc', ''),
-			'branch' => Setting::getValue('branch', ''),
-			'account_type' => Setting::getValue('account_type', ''),
-			'invoice_certification_text' => Setting::getValue('invoice_certification_text', ''),
-		]);
+			'tax_amount_in_words' => $taxAmountInWords,
+			'hsn_summary' => $this->buildHsnSummary($billing),
+			'company_address' => $companyAddress,
+			'payment_mode' => $billing->payment_mode ?: Setting::getValue('payment_mode', ''),
+			'payment_terms' => $billing->payment_terms ?? '',
+			'reference_number' => $billing->reference_number ?? '',
+		]));
 
-		$filename = 'invoice-'.$billing->invoice_number.'-'.$copyType.'.pdf';
+		$prefix = $billing->isCreditNote() ? 'credit-note' : 'invoice';
+		$safeNumber = preg_replace('/[^\w\-]+/', '-', str_replace(['/', '\\'], '-', $billing->invoice_number));
+		$filename = $prefix.'-'.$safeNumber.'-'.$copyType.'.pdf';
 
 		return $pdf->download($filename);
 	}
@@ -1074,22 +1322,29 @@ class BillingController extends Controller
 
 	protected function allocateInvoiceNumber(string $financialYear): string
 	{
-		$prefix = 'INV/'.$financialYear.'/';
+		$format = Setting::getValue('invoice_number_format', '{n}/{fy}');
+		$sequenceStart = (int) Setting::getValue('invoice_sequence_start', '1');
 
-		$last = Invoice::query()
+		$numbers = Invoice::query()
 			->where('financial_year', $financialYear)
-			->where('invoice_number', 'like', $prefix.'%')
+			->where(function ($q) {
+				$q->whereNull('document_type')
+					->orWhereIn('document_type', ['tax_invoice', 'bill_of_supply']);
+			})
 			->lockForUpdate()
-			->orderByDesc('id')
-			->first();
+			->pluck('invoice_number');
 
-		$sequence = 0;
-		if ($last && str_starts_with($last->invoice_number, $prefix)) {
-			$suffix = substr($last->invoice_number, strlen($prefix));
-			$sequence = (int) preg_replace('/\D/', '', $suffix);
+		$maxSequence = 0;
+		foreach ($numbers as $invoiceNumber) {
+			$parsed = InvoiceNumberFormatter::parseInvoiceSequence($invoiceNumber, $financialYear, $format);
+			if ($parsed !== null && $parsed > $maxSequence) {
+				$maxSequence = $parsed;
+			}
 		}
 
-		return $prefix.str_pad((string) ($sequence + 1), 4, '0', STR_PAD_LEFT);
+		$next = $maxSequence > 0 ? $maxSequence + 1 : $sequenceStart;
+
+		return InvoiceNumberFormatter::formatInvoiceNumber($next, $financialYear, $format);
 	}
 
 	protected function submissionFingerprint(array $validated, array $productItems): string
@@ -1179,22 +1434,102 @@ class BillingController extends Controller
 			->toArray();
 	}
 
-	private function convertAmountToWords(float $amount): string
+	protected function returnedQuantityForLine(int $invoiceProductItemId): float
 	{
-		try {
-			$formatter = new \NumberFormatter('en_IN', \NumberFormatter::SPELLOUT);
-			$whole = (int) floor($amount);
-			$fraction = (int) round(($amount - $whole) * 100);
+		return (float) CreditNoteItem::query()
+			->where('invoice_product_item_id', $invoiceProductItemId)
+			->whereHas('creditNote', function ($q) {
+				$q->where('document_type', 'credit_note')
+					->where(function ($inner) {
+						$inner->whereNull('status')->orWhere('status', '!=', 'cancelled');
+					});
+			})
+			->sum('quantity_returned');
+	}
 
-			$words = ucfirst($formatter->format($whole)).' Rupees';
-			if ($fraction > 0) {
-				$words .= ' and '.ucfirst($formatter->format($fraction)).' Paise';
+	protected function allocateCreditNoteNumber(string $financialYear): string
+	{
+		$sequenceStart = (int) Setting::getValue('invoice_sequence_start', '1');
+
+		$numbers = Invoice::query()
+			->where('document_type', 'credit_note')
+			->where('financial_year', $financialYear)
+			->lockForUpdate()
+			->pluck('invoice_number');
+
+		$maxSequence = 0;
+		foreach ($numbers as $invoiceNumber) {
+			$parsed = InvoiceNumberFormatter::parseCreditNoteSequence($invoiceNumber, $financialYear);
+			if ($parsed !== null && $parsed > $maxSequence) {
+				$maxSequence = $parsed;
 			}
-			$words .= ' only.';
-
-			return $words;
-		} catch (\Throwable $e) {
-			return number_format($amount, 2).' Rupees only';
 		}
+
+		$next = $maxSequence > 0 ? $maxSequence + 1 : $sequenceStart;
+
+		return InvoiceNumberFormatter::formatCreditNoteNumber($next, $financialYear);
+	}
+
+	protected function resolveDocumentTitle(Invoice $billing): string
+	{
+		if ($billing->isCreditNote()) {
+			return 'CREDIT NOTE';
+		}
+
+		if ($billing->document_type === 'bill_of_supply' || ! $billing->is_gst_document) {
+			return 'BILL OF SUPPLY';
+		}
+
+		$billing->loadMissing('productItems');
+		$hasTaxableSupply = $billing->productItems->contains(function (InvoiceProductItem $line) {
+			$classification = strtolower((string) ($line->gst_classification ?? 'taxable'));
+
+			return $classification === 'taxable' && (float) ($line->gst_rate ?? 0) > 0;
+		});
+
+		if (! $hasTaxableSupply && (float) ($billing->taxable_amount ?? 0) <= 0) {
+			return 'BILL OF SUPPLY';
+		}
+
+		return 'TAX INVOICE';
+	}
+
+	/**
+	 * @return array<int, array<string, float|string>>
+	 */
+	protected function buildHsnSummary(Invoice $billing): array
+	{
+		$groups = [];
+		$isInter = ($billing->supply_type ?? 'intra') === 'inter';
+
+		foreach ($billing->productItems ?? [] as $item) {
+			$hsn = (string) ($item->hsn_code ?? '');
+			$rateKey = $isInter
+				? (string) (float) ($item->igst_rate ?? 0)
+				: (string) ((float) ($item->cgst_rate ?? 0) + (float) ($item->sgst_rate ?? 0));
+			$key = $hsn.'|'.$rateKey;
+
+			if (! isset($groups[$key])) {
+				$groups[$key] = [
+					'hsn_code' => $hsn,
+					'taxable_value' => 0.0,
+					'cgst_rate' => (float) ($item->cgst_rate ?? 0),
+					'cgst_amount' => 0.0,
+					'sgst_rate' => (float) ($item->sgst_rate ?? 0),
+					'sgst_amount' => 0.0,
+					'igst_rate' => (float) ($item->igst_rate ?? 0),
+					'igst_amount' => 0.0,
+					'total_tax' => 0.0,
+				];
+			}
+
+			$groups[$key]['taxable_value'] += (float) ($item->taxable_amount ?? 0);
+			$groups[$key]['cgst_amount'] += (float) ($item->cgst_amount ?? 0);
+			$groups[$key]['sgst_amount'] += (float) ($item->sgst_amount ?? 0);
+			$groups[$key]['igst_amount'] += (float) ($item->igst_amount ?? 0);
+			$groups[$key]['total_tax'] += (float) ($item->total_gst ?? 0);
+		}
+
+		return array_values($groups);
 	}
 }

@@ -30,7 +30,7 @@ class SettingsController extends Controller
         $companyPhone3 = Setting::getValue('company_phone_3', '');
         $companyEmail = Setting::getValue('company_email', '');
         $companyGstin = Setting::getValue('company_gstin', '');
-        $companyLogo = Setting::getValue('company_logo', '/images/sayan-sita-logo.png');
+        $companyLogo = Setting::getValue('company_logo', '');
         $invoiceCertificationText = Setting::getValue('invoice_certification_text', '');
 
         return Inertia::render('Settings/Website', [
@@ -38,11 +38,22 @@ class SettingsController extends Controller
             'company_address' => $companyAddress,
             'company_address_2' => $companyAddress2,
             'company_addresses' => implode("\n", $companyAddresses),
+            'company_village' => Setting::getValue('company_village', ''),
+            'company_post_office' => Setting::getValue('company_post_office', ''),
+            'company_district' => Setting::getValue('company_district', ''),
+            'company_pin' => Setting::getValue('company_pin', ''),
+            'company_state' => Setting::getValue('company_state', ''),
+            'company_state_code' => Setting::getValue('company_state_code', ''),
             'company_phone_1' => $companyPhone1,
             'company_phone_2' => $companyPhone2,
             'company_phone_3' => $companyPhone3,
             'company_email' => $companyEmail,
             'company_gstin' => $companyGstin,
+            'company_pan' => Setting::getValue('company_pan', ''),
+            'company_declaration' => Setting::getValue('company_declaration', ''),
+            'company_jurisdiction' => Setting::getValue('company_jurisdiction', ''),
+            'authorised_signatory_label' => Setting::getValue('authorised_signatory_label', 'Authorised Signatory'),
+            'use_text_branding' => filter_var(Setting::getValue('use_text_branding', 'true'), FILTER_VALIDATE_BOOLEAN),
             'company_logo' => $companyLogo,
             'company_logo_url' => Setting::normalizeAssetUrl($companyLogo),
             'invoice_certification_text' => $invoiceCertificationText,
@@ -82,6 +93,8 @@ class SettingsController extends Controller
             'ifsc' => $ifsc,
             'branch' => $branch,
             'account_type' => $accountType,
+            'invoice_number_format' => Setting::getValue('invoice_number_format', '{n}/{fy}'),
+            'invoice_sequence_start' => (int) Setting::getValue('invoice_sequence_start', '1'),
             'invoice_logo' => $invoiceLogo,
             'invoice_logo_url' => $invoiceLogo ? asset('storage/' . $invoiceLogo) : null
         ]);
@@ -109,11 +122,22 @@ class SettingsController extends Controller
             'company_address' => 'nullable|string|max:500',
             'company_address_2' => 'nullable|string|max:500',
             'company_addresses' => 'nullable|string|max:5000',
+            'company_village' => 'nullable|string|max:255',
+            'company_post_office' => 'nullable|string|max:255',
+            'company_district' => 'nullable|string|max:255',
+            'company_pin' => 'nullable|string|max:10',
+            'company_state' => 'nullable|string|max:255',
+            'company_state_code' => 'nullable|string|max:2',
             'company_phone_1' => 'nullable|string|max:20',
             'company_phone_2' => 'nullable|string|max:20',
             'company_phone_3' => 'nullable|string|max:20',
             'company_email' => 'nullable|email|max:255',
             'company_gstin' => 'nullable|string|max:30',
+            'company_pan' => 'nullable|string|max:20',
+            'company_declaration' => 'nullable|string|max:5000',
+            'company_jurisdiction' => 'nullable|string|max:2000',
+            'authorised_signatory_label' => 'nullable|string|max:255',
+            'use_text_branding' => 'nullable|boolean',
             'invoice_certification_text' => 'nullable|string|max:2000',
             'company_logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:5120',
         ]);
@@ -178,6 +202,34 @@ class SettingsController extends Controller
         if (array_key_exists('company_gstin', $validatedWebsite)) {
             Setting::setValue('company_gstin', strtoupper(trim($validatedWebsite['company_gstin'] ?? '')));
         }
+        foreach ([
+            'company_village',
+            'company_post_office',
+            'company_district',
+            'company_pin',
+            'company_state',
+            'company_pan',
+            'company_declaration',
+            'company_jurisdiction',
+            'authorised_signatory_label',
+        ] as $addressKey) {
+            if (array_key_exists($addressKey, $validatedWebsite)) {
+                Setting::setValue($addressKey, $validatedWebsite[$addressKey] ?? '');
+            }
+        }
+        if (array_key_exists('use_text_branding', $validatedWebsite)) {
+            Setting::setValue(
+                'use_text_branding',
+                $request->boolean('use_text_branding') ? 'true' : 'false'
+            );
+        }
+        if (array_key_exists('company_state_code', $validatedWebsite)) {
+            Setting::setValue('company_state_code', str_pad(trim($validatedWebsite['company_state_code'] ?? ''), 2, '0', STR_PAD_LEFT));
+        }
+        $addressPartKeys = ['company_village', 'company_post_office', 'company_district', 'company_pin'];
+        if (collect($addressPartKeys)->contains(fn ($key) => array_key_exists($key, $validatedWebsite))) {
+            Setting::syncCompanyAddressFromParts();
+        }
         if (array_key_exists('invoice_certification_text', $validatedWebsite)) {
             Setting::setValue('invoice_certification_text', $validatedWebsite['invoice_certification_text']);
         }
@@ -207,6 +259,8 @@ class SettingsController extends Controller
             'ifsc' => 'required|string|max:50',
             'branch' => 'required|string|max:255',
             'account_type' => 'required|string|max:255',
+            'invoice_number_format' => 'nullable|string|max:100',
+            'invoice_sequence_start' => 'nullable|integer|min:1',
             'invoice_logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:5120',
         ]);
 
@@ -230,6 +284,12 @@ class SettingsController extends Controller
         Setting::setValue('ifsc', $validatedInvoice['ifsc']);
         Setting::setValue('branch', $validatedInvoice['branch']);
         Setting::setValue('account_type', $validatedInvoice['account_type']);
+        if (array_key_exists('invoice_number_format', $validatedInvoice)) {
+            Setting::setValue('invoice_number_format', $validatedInvoice['invoice_number_format'] ?: '{n}/{fy}');
+        }
+        if (array_key_exists('invoice_sequence_start', $validatedInvoice)) {
+            Setting::setValue('invoice_sequence_start', (string) ($validatedInvoice['invoice_sequence_start'] ?? 1));
+        }
 
         if (!empty($invoiceLogoPath)) {
             Setting::setValue('invoice_logo', $invoiceLogoPath);
@@ -243,6 +303,10 @@ class SettingsController extends Controller
      */
     public function update(Request $request)
     {
+        if ($request->input('section') === 'website') {
+            return $this->updateWebsite($request);
+        }
+
         return $this->updateInvoice($request);
     }
 

@@ -55,20 +55,105 @@ class Setting extends Model
     {
         $companyLogo = self::getValue('company_logo', '');
         $companyAddresses = self::getCompanyAddresses();
+        $composedAddress = self::getComposedCompanyAddress();
 
         return [
             'company_name' => self::getValue('company_name', 'MANJURI ENTERPRISE'),
-            'company_address' => $companyAddresses[0] ?? self::getValue('company_address', ''),
+            'company_address' => $companyAddresses[0] ?? $composedAddress,
             'company_address_2' => $companyAddresses[1] ?? self::getValue('company_address_2', ''),
             'company_addresses' => $companyAddresses,
+            'company_village' => self::getValue('company_village', ''),
+            'company_post_office' => self::getValue('company_post_office', ''),
+            'company_district' => self::getValue('company_district', ''),
+            'company_pin' => self::getValue('company_pin', ''),
+            'company_state' => self::getValue('company_state', ''),
+            'company_state_code' => self::getValue('company_state_code', ''),
             'company_phone_1' => self::getValue('company_phone_1', ''),
             'company_phone_2' => self::getValue('company_phone_2', ''),
             'company_phone_3' => self::getValue('company_phone_3', ''),
             'company_email' => self::getValue('company_email', ''),
             'company_gstin' => self::getValue('company_gstin', ''),
+            'company_pan' => self::getValue('company_pan', ''),
+            'company_declaration' => self::getValue(
+                'company_declaration',
+                'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.'
+            ),
+            'company_jurisdiction' => self::getValue('company_jurisdiction', ''),
+            'authorised_signatory_label' => self::getValue('authorised_signatory_label', 'Authorised Signatory'),
+            'invoice_number_format' => self::getValue('invoice_number_format', '{n}/{fy}'),
+            'invoice_sequence_start' => (int) self::getValue('invoice_sequence_start', '1'),
             'company_logo' => self::normalizeAssetUrl($companyLogo),
-            'use_text_branding' => true,
+            'use_text_branding' => filter_var(self::getValue('use_text_branding', 'true'), FILTER_VALIDATE_BOOLEAN),
         ];
+    }
+
+    /**
+     * Build a single-line company address from parts or the stored company_address value.
+     */
+    public static function getComposedCompanyAddress(): string
+    {
+        $stored = trim((string) self::getValue('company_address', ''));
+        if ($stored !== '') {
+            return $stored;
+        }
+
+        return self::buildCompanyAddressFromParts();
+    }
+
+    /**
+     * Build address line from village / P.O. / district / PIN settings.
+     */
+    public static function buildCompanyAddressFromParts(): string
+    {
+        $segments = [];
+
+        $village = trim((string) self::getValue('company_village', ''));
+        if ($village !== '') {
+            $segments[] = str_starts_with(strtolower($village), 'village ')
+                ? $village
+                : 'Village ' . $village;
+        }
+
+        $postOffice = trim((string) self::getValue('company_post_office', ''));
+        if ($postOffice !== '') {
+            $segments[] = str_starts_with(strtolower($postOffice), 'p.o.')
+                ? $postOffice
+                : 'P.O. ' . $postOffice;
+        }
+
+        $district = trim((string) self::getValue('company_district', ''));
+        if ($district !== '') {
+            $segments[] = str_starts_with(strtolower($district), 'dist.')
+                ? $district
+                : 'Dist. ' . $district;
+        }
+
+        $pin = trim((string) self::getValue('company_pin', ''));
+        if ($pin !== '') {
+            $segments[] = str_starts_with(strtoupper($pin), 'PIN')
+                ? $pin
+                : 'PIN ' . $pin;
+        }
+
+        return implode(', ', $segments);
+    }
+
+    /**
+     * Persist address parts and keep company_address / company_addresses in sync.
+     */
+    public static function syncCompanyAddressFromParts(): void
+    {
+        $composed = self::buildCompanyAddressFromParts();
+        if ($composed === '') {
+            return;
+        }
+
+        self::setValue('company_address', $composed);
+
+        $addresses = self::getCompanyAddresses();
+        if (empty($addresses)) {
+            self::setValue('company_addresses', json_encode([$composed]));
+        }
     }
 
     /**

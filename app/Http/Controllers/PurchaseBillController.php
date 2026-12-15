@@ -14,6 +14,7 @@ use App\Models\Vendor;
 use App\Models\Customer;
 use App\Models\Item;
 use App\Models\PurchaseBillItem;
+use App\Models\PurchaseReturnItem;
 use App\Models\Unit;
 use App\Services\GstCalculationService;
 use App\Services\InventoryService;
@@ -800,5 +801,214 @@ class PurchaseBillController extends Controller
         }
 
         return $unit;
+    }
+
+    public function createReturn(string $id)
+    {
+        $purchaseBill = PurchaseBill::with(['vendor', 'purchaseBillItems.item'])->findOrFail($id);
+
+        if ($purchaseBill->isDebitNote()) {
+            return redirect()->route('purchase-bills.show', $purchaseBill->id)
+                ->withErrors(['error' => 'Cannot return against a debit note.']);
+        }
+
+        if ($purchaseBill->status === 'cancelled') {
+            return redirect()->route('purchase-bills.show', $purchaseBill->id)
+                ->withErrors(['error' => 'Cancelled purchase bills cannot be returned.']);
+        }
+
+        if (! $this->inventoryAppliesForStatus($purchaseBill->status)) {
+            return redirect()->route('purchase-bills.show', $purchaseBill->id)
+                ->withErrors(['error' => 'Stock was not received on this bill; return is not allowed.']);
+        }
+
+        $lines = $purchaseBill->purchaseBillItems->map(function (PurchaseBillItem $line) {
+            $prior = $this->returnedQuantityForPurchaseLine($line->id);
+            $originalQty = (float) $line->quantity;
+            $returnable = max(0, round($originalQty - $prior, 3));
+
+            return [
+                'id' => $line->id,
+                'product_name' => $line->product_name,
+                'unit_name' => $line->unit_name,
+                'quantity' => $originalQty,
+                'quantity_returned_prior' => $prior,
+                'quantity_returnable' => $returnable,
+                'unit_price' => (float) $line->unit_price,
+                'total' => (float) $line->total,
+            ];
+        })->values();
+
+        return Inertia::render('PurchaseBills/Return', [
+            'purchaseBill' => $purchaseBill,
+            'lines' => $lines,
+        ]);
+    }
+
+    public function storeReturn(Request $request, string $id)
+    {
+        $purchaseBill = PurchaseBill::with(['vendor', 'purchaseBillItems.item'])->findOrFail($id);
+
+        if ($purchaseBill->isDebitNote() || $purchaseBill->status === 'cancelled' || ! $this->inventoryAppliesForStatus($purchaseBill->status)) {
+            throw ValidationException::withMessages(['error' => 'Invalid purchase bill for return.']);
+        }
+
+        $validated = $request->validate([
+            'debit_note_date' => 'required|date',
+            'notes' => 'nullable|string|max:1000',
+            'return_items' => 'required|array|min:1',
+            'return_items.*.purchase_bill_item_id' => 'required|exists:purchase_bill_items,id',
+            'return_items.*.quantity_returned' => 'required|numeric|min:0.01',
+        ]);
+
+        $linesById = $purchaseBill->purchaseBillItems->keyBy('id');
+        $itemsPayload = [];
+        $lineMeta = [];
+
+        foreach ($validated['return_items'] as $index => $row) {
+            $lineId = (int) $row['purchase_bill_item_id'];
+            $line = $linesById->get($lineId);
+            if (! $line || (int) $line->purchase_bill_id !== (int) $purchaseBill->id) {
+                throw ValidationException::withMessages([
+                    "return_items.{$index}.purchase_bill_item_id" => 'Line does not belong to this purchase bill.',
+                ]);
+            }
+
+            $qtyReturned = (float) $row['quantity_returned'];
+            $prior = $this->returnedQuantityForPurchaseLine($lineId);
+            $max = max(0, (float) $line->quantity - $prior);
+            if ($qtyReturned - $max > 0.0001) {
+                throw ValidationException::withMessages([
+                    "return_items.{$index}.quantity_returned" => "Return quantity exceeds available (max {$max}).",
+                ]);
+            }
+
+            $ratio = (float) $line->quantity > 0 ? $qtyReturned / (float) $line->quantity : 0;
+            $scale = fn (float $v) => round($v * $ratio, 2);
+
+            $itemsPayload[] = [
+                'item_id' => $line->item_id,
+                'unit_id' => $line->unit_id,
+                'hsn_code' => $line->hsn_code,
+                'quantity' => $qtyReturned,
+                'unit_price' => (float) $line->unit_price,
+                'discount_percentage' => (float) $line->discount_percentage,
+                'discount_amount' => $scale((float) $line->discount_amount),
+            ];
+
+            $lineMeta[] = [
+                'source_line' => $line,
+                'qty_returned' => $qtyReturned,
+            ];
+        }
+
+        try {
+            $computed = $this->buildPurchaseComputation(
+                [
+                    'po_date' => $validated['debit_note_date'],
+                    'vendor_id' => $purchaseBill->vendor_id,
+                    'vendor_address' => $purchaseBill->vendor_address,
+                    'deliver_address' => $purchaseBill->deliver_address,
+                    'supplier_invoice_number' => 'DN-'.uniqid(),
+                    'supplier_invoice_date' => $validated['debit_note_date'],
+                    'place_of_supply' => $purchaseBill->place_of_supply,
+                    'place_of_supply_code' => $purchaseBill->place_of_supply_code,
+                    'status' => 'received',
+                    'gst_type' => $purchaseBill->supply_type === 'inter' ? 'inter' : 'intra',
+                    'cgst_percentage' => $purchaseBill->cgst_percentage,
+                    'sgst_percentage' => $purchaseBill->sgst_percentage,
+                    'igst_percentage' => $purchaseBill->igst_percentage,
+                    'subtotal' => 0,
+                    'total' => 0,
+                    'notes' => $validated['notes'] ?? null,
+                ],
+                $itemsPayload,
+                $purchaseBill->vendor
+            );
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['gst_rule' => $e->getMessage()]);
+        }
+
+        $debitTotal = (float) ($computed['payload']['total'] ?? $computed['payload']['net_amount'] ?? 0);
+
+        DB::beginTransaction();
+
+        try {
+            $lastPO = PurchaseBill::latest('id')->first();
+            $poNumber = 'DN-'.str_pad((string) (($lastPO ? $lastPO->id + 1 : 1)), 6, '0', STR_PAD_LEFT);
+
+            $debitNote = PurchaseBill::create(array_merge($computed['payload'], [
+                'po_number' => $poNumber,
+                'document_type' => 'debit_note',
+                'original_purchase_bill_id' => $purchaseBill->id,
+                'return_of_purchase_bill_id' => $purchaseBill->id,
+                'po_date' => $validated['debit_note_date'],
+                'vendor_id' => $purchaseBill->vendor_id,
+                'vendor_address' => $purchaseBill->vendor_address,
+                'deliver_address' => $purchaseBill->deliver_address,
+                'items' => $computed['items'],
+                'notes' => $validated['notes'] ?? null,
+                'reference' => $purchaseBill->po_number,
+                'status' => 'received',
+                'created_by' => Auth::id(),
+            ]));
+
+            foreach ($computed['line_records'] as $idx => $record) {
+                unset($record['line_index']);
+                $debitNote->purchaseBillItems()->create($record);
+
+                $meta = $lineMeta[$idx] ?? null;
+                if (! $meta) {
+                    continue;
+                }
+
+                /** @var PurchaseBillItem $source */
+                $source = $meta['source_line'];
+                PurchaseReturnItem::create([
+                    'purchase_bill_id' => $debitNote->id,
+                    'purchase_bill_item_id' => $source->id,
+                    'quantity_returned' => $meta['qty_returned'],
+                ]);
+
+                $item = Item::find($source->item_id);
+                $unit = Unit::find($source->unit_id);
+                if ($item && $unit) {
+                    $this->inventoryService->applyMovement(
+                        $item,
+                        $unit,
+                        -1 * (float) $meta['qty_returned'],
+                        'purchase_return',
+                        'purchase_bill',
+                        (int) $debitNote->id,
+                        'Debit note '.$poNumber.' purchase return'
+                    );
+                }
+            }
+
+            $purchaseBill->total = max(0, round((float) $purchaseBill->total - $debitTotal, 2));
+            $purchaseBill->net_amount = max(0, round((float) $purchaseBill->net_amount - $debitTotal, 2));
+            $purchaseBill->save();
+
+            DB::commit();
+
+            return redirect()->route('purchase-bills.show', $debitNote->id)
+                ->with('success', 'Purchase return (debit note) recorded successfully.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Failed to store purchase return', ['error' => $e->getMessage()]);
+
+            return back()->withErrors(['error' => 'Failed to create debit note: '.$e->getMessage()]);
+        }
+    }
+
+    private function returnedQuantityForPurchaseLine(int $purchaseBillItemId): float
+    {
+        return (float) PurchaseReturnItem::query()
+            ->where('purchase_bill_item_id', $purchaseBillItemId)
+            ->whereHas('debitNote', function ($q) {
+                $q->where('document_type', 'debit_note')
+                    ->where('status', '!=', 'cancelled');
+            })
+            ->sum('quantity_returned');
     }
 }

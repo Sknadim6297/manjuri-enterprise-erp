@@ -8,12 +8,21 @@ import SecondaryButton from '@/Components/SecondaryButton';
 export default function SettingsIndex(props) {
     const [loading, setLoading] = useState(false);
 
-    const { data, setData, patch, processing, errors, reset } = useForm({
+    const { data, setData, patch, processing, errors, reset, transform } = useForm({
         company_name: props.company_name || 'MANJURI ENTERPRISE',
         company_address: props.company_address || '',
+        company_village: props.company_village || '',
+        company_post_office: props.company_post_office || '',
+        company_district: props.company_district || '',
+        company_pin: props.company_pin || '',
+        company_state: props.company_state || '',
+        company_state_code: props.company_state_code || '',
+        company_email: props.company_email || '',
+        company_gstin: props.company_gstin || '',
         company_phone_1: props.company_phone_1 || '',
         company_phone_2: props.company_phone_2 || '',
         company_phone_3: props.company_phone_3 || '',
+        use_text_branding: props.use_text_branding ?? true,
         company_logo: null,
         payment_tc: props.payment_tc || '',
         payment_mode: props.payment_mode || 'CREDIT',
@@ -35,9 +44,18 @@ export default function SettingsIndex(props) {
                 section: 'website',
                 company_name: data.company_name,
                 company_address: data.company_address,
+                company_village: data.company_village,
+                company_post_office: data.company_post_office,
+                company_district: data.company_district,
+                company_pin: data.company_pin,
+                company_state: data.company_state,
+                company_state_code: data.company_state_code,
+                company_email: data.company_email,
+                company_gstin: data.company_gstin,
                 company_phone_1: data.company_phone_1,
                 company_phone_2: data.company_phone_2,
                 company_phone_3: data.company_phone_3,
+                use_text_branding: data.use_text_branding,
                 company_logo: data.company_logo,
             }
             : {
@@ -112,6 +130,64 @@ export default function SettingsIndex(props) {
                                     )}
                                 </div>
 
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Village</label>
+                                        <input
+                                            type="text"
+                                            value={data.company_village}
+                                            onChange={(e) => setData('company_village', e.target.value)}
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Post Office</label>
+                                        <input
+                                            type="text"
+                                            value={data.company_post_office}
+                                            onChange={(e) => setData('company_post_office', e.target.value)}
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">District</label>
+                                        <input
+                                            type="text"
+                                            value={data.company_district}
+                                            onChange={(e) => setData('company_district', e.target.value)}
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">PIN</label>
+                                        <input
+                                            type="text"
+                                            value={data.company_pin}
+                                            onChange={(e) => setData('company_pin', e.target.value)}
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State</label>
+                                        <input
+                                            type="text"
+                                            value={data.company_state}
+                                            onChange={(e) => setData('company_state', e.target.value)}
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State Code</label>
+                                        <input
+                                            type="text"
+                                            value={data.company_state_code}
+                                            onChange={(e) => setData('company_state_code', e.target.value)}
+                                            maxLength={2}
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                </div>
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                         Company Address
@@ -121,11 +197,31 @@ export default function SettingsIndex(props) {
                                         onChange={(e) => setData('company_address', e.target.value)}
                                         rows="3"
                                         className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        placeholder="e.g., "
                                     />
                                     {errors.company_address && (
                                         <p className="text-red-500 text-sm mt-1">{errors.company_address}</p>
                                     )}
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email</label>
+                                        <input
+                                            type="email"
+                                            value={data.company_email}
+                                            onChange={(e) => setData('company_email', e.target.value)}
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">GSTIN</label>
+                                        <input
+                                            type="text"
+                                            value={data.company_gstin}
+                                            onChange={(e) => setData('company_gstin', e.target.value.toUpperCase())}
+                                            className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

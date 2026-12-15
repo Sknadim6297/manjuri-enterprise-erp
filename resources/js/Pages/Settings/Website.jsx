@@ -21,8 +21,19 @@ export default function WebsiteSettings(props) {
         company_phone_1: props.company_phone_1 || '',
         company_phone_2: props.company_phone_2 || '',
         company_phone_3: props.company_phone_3 || '',
+        company_village: props.company_village || '',
+        company_post_office: props.company_post_office || '',
+        company_district: props.company_district || '',
+        company_pin: props.company_pin || '',
+        company_state: props.company_state || '',
+        company_state_code: props.company_state_code || '',
         company_email: props.company_email || '',
         company_gstin: props.company_gstin || '',
+        company_pan: props.company_pan || '',
+        company_declaration: props.company_declaration || '',
+        company_jurisdiction: props.company_jurisdiction || '',
+        authorised_signatory_label: props.authorised_signatory_label || 'Authorised Signatory',
+        use_text_branding: props.use_text_branding ?? true,
         invoice_certification_text: props.invoice_certification_text || '',
         company_logo: null,
     });
@@ -145,8 +156,66 @@ export default function WebsiteSettings(props) {
                                 {errors.company_name && <p className="text-red-500 text-sm mt-1">{errors.company_name}</p>}
                             </div>
 
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Village</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_village}
+                                        onChange={(e) => setData('company_village', e.target.value)}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Post Office</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_post_office}
+                                        onChange={(e) => setData('company_post_office', e.target.value)}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">District</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_district}
+                                        onChange={(e) => setData('company_district', e.target.value)}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">PIN Code</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_pin}
+                                        onChange={(e) => setData('company_pin', e.target.value)}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_state}
+                                        onChange={(e) => setData('company_state', e.target.value)}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">State Code</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_state_code}
+                                        onChange={(e) => setData('company_state_code', e.target.value)}
+                                        maxLength={2}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                            </div>
+
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Company Address</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Company Address (display line)</label>
                                 <textarea
                                     value={data.company_address}
                                     onChange={(e) => setData('company_address', e.target.value)}
@@ -280,16 +349,70 @@ export default function WebsiteSettings(props) {
                                 {errors.company_email && <p className="text-red-500 text-sm mt-1">{errors.company_email}</p>}
                             </div>
 
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">GSTIN/UIN</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_gstin}
+                                        onChange={(e) => setData('company_gstin', e.target.value.toUpperCase())}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                    {errors.company_gstin && <p className="text-red-500 text-sm mt-1">{errors.company_gstin}</p>}
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">PAN (Optional)</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_pan}
+                                        onChange={(e) => setData('company_pan', e.target.value.toUpperCase())}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                            </div>
+
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">GSTIN/UIN</label>
-                                <input
-                                    type="text"
-                                    value={data.company_gstin}
-                                    onChange={(e) => setData('company_gstin', e.target.value.toUpperCase())}
-                                    placeholder=""
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Declaration (invoices)</label>
+                                <textarea
+                                    value={data.company_declaration}
+                                    onChange={(e) => setData('company_declaration', e.target.value)}
+                                    rows="3"
                                     className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
-                                {errors.company_gstin && <p className="text-red-500 text-sm mt-1">{errors.company_gstin}</p>}
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Jurisdiction (Optional)</label>
+                                    <input
+                                        type="text"
+                                        value={data.company_jurisdiction}
+                                        onChange={(e) => setData('company_jurisdiction', e.target.value)}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Authorised Signatory Label</label>
+                                    <input
+                                        type="text"
+                                        value={data.authorised_signatory_label}
+                                        onChange={(e) => setData('authorised_signatory_label', e.target.value)}
+                                        className="w-full border border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                                <input
+                                    id="use_text_branding"
+                                    type="checkbox"
+                                    checked={!!data.use_text_branding}
+                                    onChange={(e) => setData('use_text_branding', e.target.checked)}
+                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                />
+                                <label htmlFor="use_text_branding" className="text-sm text-gray-700 dark:text-gray-300">
+                                    Use text-only branding (no logo on login / invoices)
+                                </label>
                             </div>
 
                             <div>
