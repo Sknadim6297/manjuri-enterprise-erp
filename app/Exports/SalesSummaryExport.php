@@ -23,6 +23,7 @@ class SalesSummaryExport implements FromArray, ShouldAutoSize, WithStyles
         $dataRows = array_map(fn ($row) => [
             $row['date'],
             $row['invoice_no'],
+            $row['company_name'] ?? '',
             $row['party_name'],
             $row['party_gst'],
             $row['product_details'],
@@ -45,15 +46,15 @@ class SalesSummaryExport implements FromArray, ShouldAutoSize, WithStyles
             'Sales Summary Report',
             $this->filters,
             [
-                'Date', 'Invoice No.', 'Party Name', 'Party GST No.', 'Product Details', 'HSN',
+                'Date', 'Invoice No.', 'Billing Company', 'Party Name', 'Party GST No.', 'Product Details', 'HSN',
                 'Quantity', 'Unit', 'Taxable Amount', 'IGST', 'SGST', 'CGST', 'Total GST', 'Total Value', 'GST Rate',
             ],
             $dataRows,
             [
-                ['GST Sales Subtotal', '', '', '', '', '', '', '', '', '', '', '', '', $s['gst_sales']],
-                ['Non-GST Sales Subtotal', '', '', '', '', '', '', '', '', '', '', '', '', $s['non_gst_sales']],
-                ['Grand Total Taxable', '', '', '', '', '', '', '', $g['taxable']],
-                ['Grand Total GST', '', '', '', '', '', '', '', '', $g['igst'], $g['cgst'], $g['sgst'], $g['total_gst'], $g['total_value']],
+                ['GST Sales Subtotal', '', '', '', '', '', '', '', '', '', '', '', '', '', $s['gst_sales']],
+                ['Non-GST Sales Subtotal', '', '', '', '', '', '', '', '', '', '', '', '', '', $s['non_gst_sales']],
+                ['Grand Total Taxable', '', '', '', '', '', '', '', '', $g['taxable']],
+                ['Grand Total GST', '', '', '', '', '', '', '', '', '', $g['igst'], $g['cgst'], $g['sgst'], $g['total_gst'], $g['total_value']],
             ]
         );
     }

@@ -66,6 +66,7 @@ class FinancialReportService
             'item_id' => $request->filled('item_id') ? (int) $request->item_id : null,
             'customer_id' => $request->filled('customer_id') ? (int) $request->customer_id : null,
             'vendor_id' => $request->filled('vendor_id') ? (int) $request->vendor_id : null,
+            'company_id' => $request->filled('company_id') ? (int) $request->company_id : null,
             'gst_classification' => $request->input('gst_classification'),
             'gst_rate' => $request->filled('gst_rate') ? (float) $request->gst_rate : null,
             'payment_status' => $request->input('payment_status'),
@@ -113,6 +114,9 @@ class FinancialReportService
         }
         if ($filters['customer_id']) {
             $query->where('customer_id', $filters['customer_id']);
+        }
+        if (! empty($filters['company_id'])) {
+            $query->where('company_id', $filters['company_id']);
         }
         if ($filters['payment_status']) {
             $query->where('payment_status', $filters['payment_status']);
@@ -444,6 +448,7 @@ class FinancialReportService
         $query = InvoiceProductItem::query()
             ->join('invoices', 'invoice_product_items.invoice_id', '=', 'invoices.id')
             ->join('customers', 'invoices.customer_id', '=', 'customers.id')
+            ->leftJoin('billing_companies', 'invoices.company_id', '=', 'billing_companies.id')
             ->whereBetween('invoices.invoice_date', [$filters['date_from'], $filters['date_to']])
             ->where('invoices.financial_year', $filters['financial_year'])
             ->select([
@@ -454,6 +459,7 @@ class FinancialReportService
                 'invoices.is_gst_document',
                 'customers.name as party_name',
                 'customers.gst_number as party_gst',
+                'billing_companies.name as company_name',
             ]);
 
         $this->applyInvoiceScope($query, 'invoices');
@@ -465,6 +471,9 @@ class FinancialReportService
 
         if ($filters['customer_id']) {
             $query->where('invoices.customer_id', $filters['customer_id']);
+        }
+        if (! empty($filters['company_id'])) {
+            $query->where('invoices.company_id', $filters['company_id']);
         }
         if ($filters['category_id']) {
             $query->where('invoice_product_items.category_id', $filters['category_id']);
@@ -494,9 +503,15 @@ class FinancialReportService
     {
         $sign = $this->invoiceSign($invoice);
 
+        $companyName = $line->company_name
+            ?? data_get($invoice->billing_company_snapshot, 'company_name')
+            ?? optional($invoice->billingCompany)->name
+            ?? '—';
+
         return [
             'date' => optional($invoice->invoice_date)->format('Y-m-d'),
             'invoice_no' => $invoice->invoice_number,
+            'company_name' => $companyName,
             'party_name' => $invoice->customer->name ?? ($line->party_name ?? '—'),
             'party_gst' => $invoice->customer_gstin ?? ($line->party_gst ?? ''),
             'product_details' => $line->product_name,
@@ -580,7 +595,7 @@ class FinancialReportService
         $invoices = Invoice::whereIn(
             'id',
             $lines->pluck('invoice_id')->unique()
-        )->with('customer')->get()->keyBy('id');
+        )->with(['customer', 'billingCompany:id,name'])->get()->keyBy('id');
 
         foreach ($lines as $line) {
             $invoice = $invoices[$line->invoice_id];
@@ -835,6 +850,7 @@ class FinancialReportService
             $invoices = $this->applyInvoiceScope(
                 Invoice::where('customer_id', $partyId)
                     ->whereBetween('invoice_date', [$filters['date_from'], $filters['date_to']])
+                    ->when(! empty($filters['company_id']), fn (Builder $q) => $q->where('company_id', $filters['company_id']))
             )->orderBy('invoice_date')->get();
 
             foreach ($invoices as $invoice) {
@@ -967,6 +983,10 @@ class FinancialReportService
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'customers' => Customer::orderBy('name')->get(['id', 'name']),
             'vendors' => Vendor::orderBy('name')->get(['id', 'name']),
+            'billing_companies' => \App\Models\BillingCompany::query()
+                ->orderByDesc('is_default')
+                ->orderBy('name')
+                ->get(['id', 'name', 'is_active', 'is_default']),
         ];
     }
 }

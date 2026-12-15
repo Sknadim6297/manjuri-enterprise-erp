@@ -183,6 +183,12 @@ export default function Show({ invoice, flash }) {
                             {getPaymentStatusBadge()}
                         </div>
                         <p className="text-gray-600 dark:text-gray-400 mt-1">Created on {new Date(invoice.invoice_date).toLocaleDateString()}</p>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                            Billing Company:{' '}
+                            {invoice.billing_company?.name
+                                || invoice.billing_company_snapshot?.company_name
+                                || '—'}
+                        </p>
                     </div>
                     <div className="mt-4 md:mt-0 flex flex-wrap gap-3">
                         {invoice.payment_status !== 'paid' && !isCancelled && invoice.document_type !== 'credit_note' && (

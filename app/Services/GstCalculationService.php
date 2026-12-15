@@ -41,11 +41,32 @@ class GstCalculationService
         ], true);
     }
 
+    protected ?\App\Models\BillingCompany $billingCompany = null;
+
+    public function useBillingCompany(?\App\Models\BillingCompany $company): static
+    {
+        $this->billingCompany = $company;
+
+        return $this;
+    }
+
     /**
-     * Company state code from settings (GSTIN first two digits preferred).
+     * Company state code from billing company (preferred) or global settings.
      */
     public function companyStateCode(): string
     {
+        if ($this->billingCompany) {
+            $code = $this->billingCompany->stateCodeResolved();
+            if ($code !== '') {
+                return $code;
+            }
+
+            $state = trim((string) ($this->billingCompany->state ?? ''));
+            if ($state !== '') {
+                return $this->stateNameToCode($state) ?? '';
+            }
+        }
+
         $explicit = trim((string) Setting::getValue('company_state_code', ''));
         if ($explicit !== '') {
             return str_pad(preg_replace('/\D/', '', $explicit) ?: $explicit, 2, '0', STR_PAD_LEFT);

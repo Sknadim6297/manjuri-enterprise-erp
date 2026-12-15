@@ -48,13 +48,14 @@ export default function SidebarLayout({ children }) {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
                 ),
-                current: route().current('categories.*') || route().current('units.*') || route().current('items.*') || route().current('gst-masters.*') || route().current('vendors.*') || route().current('customers.*'),
+                current: route().current('categories.*') || route().current('units.*') || route().current('items.*') || route().current('gst-masters.*') || route().current('vendors.*') || route().current('customers.*') || route().current('billing-companies.*'),
                 alwaysVisible: true,
                 children: [
                     { name: 'Categories', href: route('categories.index'), current: route().current('categories.*'), permission: 'categories', menuKey: 'categories' },
                     { name: 'Units', href: route('units.index'), current: route().current('units.*'), permission: 'units', menuKey: 'units' },
                     { name: 'Products', href: route('items.index'), current: route().current('items.*'), permission: 'item_management', menuKey: 'items' },
                     { name: 'GST Master', href: route('gst-masters.index'), current: route().current('gst-masters.*'), permission: 'gst_master', menuKey: 'gst_master' },
+                    { name: 'Companies', href: route('billing-companies.index'), current: route().current('billing-companies.*'), permission: 'billing_companies', menuKey: 'billing_companies' },
                     { name: 'Vendors', href: route('vendors.index'), current: route().current('vendors.*'), permission: 'vendors', menuKey: 'vendors' },
                     { name: 'Customers', href: route('customers.index'), current: route().current('customers.*'), permission: 'customers', menuKey: 'customers' },
                 ],

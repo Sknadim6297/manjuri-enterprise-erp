@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useCallback } from 'react';
+import { useEffect, useMemo, useCallback, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
@@ -134,6 +134,8 @@ export default function Edit({
     customers = [],
     categories,
     units = [],
+    billingCompanies = [],
+    defaultCompanyId = '',
     companyAddressOptions = [],
     companyStateCode = '',
     flash,
@@ -159,6 +161,7 @@ export default function Edit({
 
     const { data, setData, post, processing, errors } = useForm({
         invoice_date: toDateInput(invoice.invoice_date) || new Date().toISOString().split('T')[0],
+        company_id: invoice.company_id ? String(invoice.company_id) : (defaultCompanyId ? String(defaultCompanyId) : ''),
         customer_id: invoice.customer_id ? String(invoice.customer_id) : '',
         billing_address: invoice.billing_address || '',
         shipping_address: invoice.shipping_address || '',
@@ -177,6 +180,9 @@ export default function Edit({
         product_items: mapInvoiceProductItems(),
     });
 
+    const [addressOptions, setAddressOptions] = useState(companyAddressOptions);
+    const [activeCompanyStateCode, setActiveCompanyStateCode] = useState(companyStateCode);
+
     useEffect(() => {
         if (flash?.success) {
             window.showSuccess?.(flash.success);
@@ -186,15 +192,44 @@ export default function Edit({
         }
     }, [flash]);
 
-    useEffect(() => {
-        if (!data.selected_company_address && companyAddressOptions.length > 0) {
+    const applyCompanySelection = useCallback((companyId, resetAddress = true) => {
+        const company = billingCompanies.find((c) => String(c.id) === String(companyId));
+        const options = (company?.address_options || []).map((opt, index) => ({
+            label: opt.label || `Address ${index + 1}`,
+            value: opt.value,
+            display: `${opt.label || `Address ${index + 1}`}: ${opt.value}`,
+        }));
+        const fallback = options.length > 0 ? options : companyAddressOptions;
+        setAddressOptions(fallback);
+        setActiveCompanyStateCode(company?.state_code || (company?.gstin || '').slice(0, 2) || companyStateCode || '');
+        if (resetAddress) {
             setData((prev) => ({
                 ...prev,
-                selected_company_address: companyAddressOptions[0].value,
-                selected_company_address_label: companyAddressOptions[0].label,
+                company_id: companyId ? String(companyId) : '',
+                selected_company_address: fallback[0]?.value || prev.selected_company_address || '',
+                selected_company_address_label: fallback[0]?.label || prev.selected_company_address_label || '',
+            }));
+        } else {
+            setData('company_id', companyId ? String(companyId) : '');
+        }
+    }, [billingCompanies, companyAddressOptions, companyStateCode, setData]);
+
+    useEffect(() => {
+        if (data.company_id) {
+            applyCompanySelection(data.company_id, false);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (!data.selected_company_address && addressOptions.length > 0) {
+            setData((prev) => ({
+                ...prev,
+                selected_company_address: addressOptions[0].value,
+                selected_company_address_label: addressOptions[0].label,
             }));
         }
-    }, [companyAddressOptions, data.selected_company_address, setData]);
+    }, [addressOptions, data.selected_company_address, setData]);
 
     const categoryMap = useMemo(() => {
         const map = new Map();
@@ -268,10 +303,10 @@ export default function Edit({
 
     const selectedCompanyAddress = useMemo(() => {
         if (!data.selected_company_address) return null;
-        return companyAddressOptions.find((o) => o.value === data.selected_company_address) || null;
-    }, [companyAddressOptions, data.selected_company_address]);
+        return addressOptions.find((o) => o.value === data.selected_company_address) || null;
+    }, [addressOptions, data.selected_company_address]);
 
-    const companyCode = padStateCode(companyStateCode);
+    const companyCode = padStateCode(activeCompanyStateCode);
     const customerCode = padStateCode(data.place_of_supply_code);
     const supplyKnown = companyCode !== '' && customerCode !== '';
     const supplyType = supplyKnown ? (companyCode === customerCode ? 'intra' : 'inter') : 'unknown';
@@ -616,6 +651,23 @@ export default function Edit({
                                 {errors.invoice_date && <div className="text-red-600 text-sm mt-1">{errors.invoice_date}</div>}
                             </div>
                             <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Billing Company</label>
+                                <select
+                                    value={data.company_id}
+                                    onChange={(e) => applyCompanySelection(e.target.value, true)}
+                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                    required
+                                >
+                                    <option value="">Select billing company</option>
+                                    {billingCompanies.map((company) => (
+                                        <option key={company.id} value={company.id}>
+                                            {company.name}{company.is_default ? ' (Default)' : ''}{company.is_active === false ? ' (Inactive)' : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.company_id && <div className="text-red-600 text-sm mt-1">{errors.company_id}</div>}
+                            </div>
+                            <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Customer</label>
                                 <select
                                     value={data.customer_id}
@@ -637,7 +689,7 @@ export default function Edit({
                                 <select
                                     value={data.selected_company_address}
                                     onChange={(e) => {
-                                        const selected = companyAddressOptions.find((option) => option.value === e.target.value);
+                                        const selected = addressOptions.find((option) => option.value === e.target.value);
                                         setData((prev) => ({
                                             ...prev,
                                             selected_company_address: e.target.value,
@@ -648,9 +700,9 @@ export default function Edit({
                                     required
                                 >
                                     <option value="">Select company address</option>
-                                    {companyAddressOptions.map((option, index) => (
+                                    {addressOptions.map((option, index) => (
                                         <option key={`${option.label}-${index}`} value={option.value}>
-                                            {option.display}
+                                            {option.display || `${option.label}: ${option.value}`}
                                         </option>
                                     ))}
                                 </select>

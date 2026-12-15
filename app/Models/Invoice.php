@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Traits\LogsActivity;
 
 class Invoice extends Model
 {
@@ -23,6 +23,7 @@ class Invoice extends Model
     }
 
     protected $fillable = [
+        'company_id',
         'invoice_number',
         'document_type',
         'original_invoice_id',
@@ -44,6 +45,7 @@ class Invoice extends Model
         'delivery_details',
         'selected_company_address',
         'selected_company_address_label',
+        'billing_company_snapshot',
         'subtotal',
         'gross_subtotal',
         'taxable_amount',
@@ -76,6 +78,7 @@ class Invoice extends Model
         'invoice_date' => 'date',
         'cancelled_at' => 'datetime',
         'is_gst_document' => 'boolean',
+        'billing_company_snapshot' => 'array',
         'subtotal' => 'decimal:2',
         'gross_subtotal' => 'decimal:2',
         'taxable_amount' => 'decimal:2',
@@ -99,6 +102,32 @@ class Invoice extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function billingCompany(): BelongsTo
+    {
+        return $this->belongsTo(BillingCompany::class, 'company_id');
+    }
+
+    public function resolvedBillingCompanySettings(): array
+    {
+        if (is_array($this->billing_company_snapshot) && ! empty($this->billing_company_snapshot)) {
+            $snapshot = $this->billing_company_snapshot;
+            if (! empty($this->selected_company_address)) {
+                $snapshot['company_address'] = $this->selected_company_address;
+            }
+
+            return $snapshot;
+        }
+
+        if ($this->billingCompany) {
+            return $this->billingCompany->toInvoiceSnapshot(
+                $this->selected_company_address,
+                $this->selected_company_address_label
+            );
+        }
+
+        return Setting::getCompanySettings();
     }
 
 

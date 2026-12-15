@@ -22,7 +22,7 @@ export default function Sales({ filters, filterOptions, rows = [], subtotals = {
                 <SummaryTable
                     rows={rows}
                     columns={[
-                        ['date', 'Date'], ['invoice_no', 'Invoice'], ['party_name', 'Party'], ['product_details', 'Product'],
+                        ['date', 'Date'], ['invoice_no', 'Invoice'], ['company_name', 'Company'], ['party_name', 'Party'], ['product_details', 'Product'],
                         ['taxable_amount', 'Taxable'], ['total_gst', 'GST'], ['total_value', 'Total'],
                     ]}
                     subtotals={[

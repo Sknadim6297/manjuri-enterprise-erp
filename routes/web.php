@@ -6,6 +6,7 @@ use App\Http\Controllers\VendorController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BillingCompanyController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GSTController;
@@ -42,6 +43,14 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('permission:customers')->group(function () {
         Route::resource('customers', CustomerController::class);
+    });
+
+    Route::middleware('permission:billing_companies')->group(function () {
+        Route::resource('billing-companies', BillingCompanyController::class);
+        Route::patch('billing-companies/{billing_company}/toggle-status', [BillingCompanyController::class, 'toggleStatus'])
+            ->name('billing-companies.toggle-status');
+        Route::patch('billing-companies/{billing_company}/make-default', [BillingCompanyController::class, 'makeDefault'])
+            ->name('billing-companies.make-default');
     });
 
     Route::middleware('permission:categories')->group(function () {

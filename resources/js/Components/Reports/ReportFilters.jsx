@@ -12,7 +12,11 @@ export default function ReportFilters({ filters, filterOptions, targetRoute, ext
     const [categoryId, setCategoryId] = useState(filters.category_id || '');
     const [customerId, setCustomerId] = useState(filters.customer_id || '');
     const [vendorId, setVendorId] = useState(filters.vendor_id || '');
+    const [companyId, setCompanyId] = useState(filters.company_id || '');
     const [gstClassification, setGstClassification] = useState(filters.gst_classification || '');
+
+    const showCompanyFilter = targetRoute.includes('sales') || targetRoute === 'reports.sales'
+        || targetRoute.includes('monthly-sales') || targetRoute === 'reports.gst' || targetRoute === 'reports.ledger';
 
     const apply = (e) => {
         e.preventDefault();
@@ -23,6 +27,7 @@ export default function ReportFilters({ filters, filterOptions, targetRoute, ext
             category_id: categoryId || undefined,
             customer_id: customerId || undefined,
             vendor_id: vendorId || undefined,
+            company_id: companyId || undefined,
             gst_classification: gstClassification || undefined,
             ...extra,
         }, { preserveState: true, replace: true });
@@ -62,6 +67,17 @@ export default function ReportFilters({ filters, filterOptions, targetRoute, ext
                         <option value="">All</option>
                         {(filterOptions.customers || []).map((c) => (
                             <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                    </select>
+                </div>
+            ) : null}
+            {showCompanyFilter ? (
+                <div>
+                    <label className="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">Billing Company</label>
+                    <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700">
+                        <option value="">All Companies</option>
+                        {(filterOptions.billing_companies || []).map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}{c.is_default ? ' (Default)' : ''}</option>
                         ))}
                     </select>
                 </div>

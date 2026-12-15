@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BillingCompany;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\CreditNoteItem;
@@ -37,9 +38,10 @@ class BillingController extends Controller
 
 	public function index(Request $request)
 	{
-		$query = Invoice::with('customer')
+		$query = Invoice::with(['customer', 'billingCompany:id,name'])
 			->select(
 				'id',
+				'company_id',
 				'invoice_number',
 				'invoice_date',
 				'financial_year',
@@ -118,8 +120,13 @@ class BillingController extends Controller
 			$query->where('supply_type', $request->supply_type);
 		}
 
+		if ($request->filled('company_id')) {
+			$query->where('company_id', $request->company_id);
+		}
+
 		$invoices = $query->paginate(15)->withQueryString();
 		$customers = Customer::select('id', 'name')->orderBy('name')->get();
+		$billingCompanies = BillingCompany::query()->orderByDesc('is_default')->orderBy('name')->get(['id', 'name', 'is_active', 'is_default']);
 		$financialYears = Invoice::query()
 			->whereNotNull('financial_year')
 			->distinct()
@@ -129,6 +136,7 @@ class BillingController extends Controller
 		return Inertia::render('Billing/Index', [
 			'invoices' => $invoices,
 			'customers' => $customers,
+			'billingCompanies' => $billingCompanies,
 			'financialYears' => $financialYears,
 			'filters' => array_merge(
 				$request->only([
@@ -141,6 +149,7 @@ class BillingController extends Controller
 					'category_id',
 					'item_id',
 					'supply_type',
+					'company_id',
 				]),
 				['document_type' => $documentFilter]
 			),
@@ -164,7 +173,9 @@ class BillingController extends Controller
 			'is_gst_registered'
 		)->orderBy('name')->get();
 
-		$companyAddressOptions = $this->getCompanyAddressOptions();
+		$billingCompanies = $this->activeBillingCompaniesForForms();
+		$defaultCompany = $billingCompanies->firstWhere('is_default', true) ?? $billingCompanies->first();
+		$companyAddressOptions = $this->getCompanyAddressOptions($defaultCompany);
 
 		$categories = Category::with(['items' => function ($query) {
 			$query->active()->orderBy('name')->with([
@@ -178,10 +189,16 @@ class BillingController extends Controller
 
 		$units = Unit::active()->orderBy('name')->get(['id', 'name', 'code', 'allows_decimal']);
 
+		if ($defaultCompany) {
+			$this->gstService->useBillingCompany($defaultCompany);
+		}
+
 		return Inertia::render('Billing/Create', [
 			'customers' => $customers,
 			'categories' => $categories,
 			'units' => $units,
+			'billingCompanies' => $billingCompanies,
+			'defaultCompanyId' => $defaultCompany?->id,
 			'companyAddressOptions' => $companyAddressOptions,
 			'companyStateCode' => $this->gstService->companyStateCode(),
 			'prefillCustomerId' => $request->get('customer_id'),
@@ -223,6 +240,8 @@ class BillingController extends Controller
 
 		try {
 			$customer = Customer::findOrFail($validated['customer_id']);
+			$billingCompany = $this->resolveBillingCompany((int) $validated['company_id']);
+			$this->gstService->useBillingCompany($billingCompany);
 			$buyerLogoPath = $this->storeBuyerLogo($request);
 
 			[$headerContext, $gstLines, $lineMeta] = $this->prepareProductGstLines(
@@ -248,11 +267,14 @@ class BillingController extends Controller
 			$paymentStatus = $this->resolvePaymentStatus($advancePayment, $totalAmount);
 
 			$financialYear = FinancialYear::fromDate($validated['invoice_date']);
-			[$selectedCompanyAddress, $selectedCompanyAddressLabel] = $this->resolveCompanyAddress($validated);
+			[$selectedCompanyAddress, $selectedCompanyAddressLabel] = $this->resolveCompanyAddress($validated, null, $billingCompany);
+			$companySnapshot = $billingCompany->toInvoiceSnapshot($selectedCompanyAddress, $selectedCompanyAddressLabel);
 
 			$invoice = DB::transaction(function () use (
 				$validated,
 				$customer,
+				$billingCompany,
+				$companySnapshot,
 				$headerContext,
 				$totals,
 				$productRows,
@@ -268,7 +290,7 @@ class BillingController extends Controller
 				$buyerLogoPath,
 				$roundOff
 			) {
-				$invoiceNumber = $this->allocateInvoiceNumber($financialYear);
+				$invoiceNumber = $this->allocateInvoiceNumber($financialYear, $billingCompany);
 
 				$invoice = Invoice::create($this->buildInvoiceAttributes(
 					invoiceNumber: $invoiceNumber,
@@ -288,7 +310,9 @@ class BillingController extends Controller
 					selectedCompanyAddressLabel: $selectedCompanyAddressLabel,
 					buyerLogoPath: $buyerLogoPath,
 					roundOff: $roundOff,
-					updating: null
+					updating: null,
+					billingCompany: $billingCompany,
+					companySnapshot: $companySnapshot
 				));
 
 				$invoice->productItems()->createMany($productRows);
@@ -335,6 +359,7 @@ class BillingController extends Controller
 	{
 		$billing->load([
 			'customer',
+			'billingCompany:id,name',
 			'serviceItems.service',
 			'productItems.stock.item.category',
 			'productItems.category',
@@ -378,7 +403,11 @@ class BillingController extends Controller
 			'is_gst_registered'
 		)->orderBy('name')->get();
 
-		$companyAddressOptions = $this->getCompanyAddressOptions();
+		$billingCompanies = $this->activeBillingCompaniesForForms($billing->company_id);
+		$selectedCompany = $billingCompanies->firstWhere('id', $billing->company_id)
+			?? BillingCompany::find($billing->company_id)
+			?? $billingCompanies->first();
+		$companyAddressOptions = $this->getCompanyAddressOptions($selectedCompany);
 		$existingCategoryIds = $billing->productItems->pluck('category_id')->filter()->unique()->values();
 
 		$categories = Category::with(['items' => function ($query) {
@@ -401,11 +430,17 @@ class BillingController extends Controller
 
 		$units = Unit::active()->orderBy('name')->get(['id', 'name', 'code', 'allows_decimal']);
 
+		if ($selectedCompany) {
+			$this->gstService->useBillingCompany($selectedCompany);
+		}
+
 		return Inertia::render('Billing/Edit', [
 			'invoice' => $billing,
 			'customers' => $customers,
 			'categories' => $categories,
 			'units' => $units,
+			'billingCompanies' => $billingCompanies,
+			'defaultCompanyId' => $selectedCompany?->id ?? $billing->company_id,
 			'companyAddressOptions' => $companyAddressOptions,
 			'companyStateCode' => $this->gstService->companyStateCode(),
 		]);
@@ -441,6 +476,9 @@ class BillingController extends Controller
 
 		$billing->load('customer');
 		$customer = $billing->customer ?? Customer::findOrFail($billing->customer_id);
+		$companyId = (int) ($validated['company_id'] ?? $billing->company_id);
+		$billingCompany = $this->resolveBillingCompany($companyId, allowInactiveId: $billing->company_id);
+		$this->gstService->useBillingCompany($billingCompany);
 
 		try {
 			[$headerContext, $gstLines, $lineMeta] = $this->prepareProductGstLines(
@@ -467,12 +505,15 @@ class BillingController extends Controller
 				?? now()->toDateString();
 
 			$financialYear = FinancialYear::fromDate($effectiveInvoiceDate);
-			[$selectedCompanyAddress, $selectedCompanyAddressLabel] = $this->resolveCompanyAddress($validated, $billing);
+			[$selectedCompanyAddress, $selectedCompanyAddressLabel] = $this->resolveCompanyAddress($validated, $billing, $billingCompany);
+			$companySnapshot = $billingCompany->toInvoiceSnapshot($selectedCompanyAddress, $selectedCompanyAddressLabel);
 
 			DB::transaction(function () use (
 				$billing,
 				$validated,
 				$customer,
+				$billingCompany,
+				$companySnapshot,
 				$headerContext,
 				$totals,
 				$productRows,
@@ -509,7 +550,9 @@ class BillingController extends Controller
 					selectedCompanyAddressLabel: $selectedCompanyAddressLabel,
 					buyerLogoPath: $buyerLogoPath,
 					roundOff: $roundOff,
-					updating: $billing
+					updating: $billing,
+					billingCompany: $billingCompany,
+					companySnapshot: $companySnapshot
 				));
 
 				$billing->productItems()->delete();
@@ -623,7 +666,7 @@ class BillingController extends Controller
 			'return_items.*.quantity_returned' => 'required|numeric|min:0.01',
 		]);
 
-		$billing->load(['customer', 'productItems.stock.item']);
+		$billing->load(['customer', 'billingCompany', 'productItems.stock.item']);
 		$linesById = $billing->productItems->keyBy('id');
 		$productRows = [];
 		$creditLinks = [];
@@ -698,7 +741,19 @@ class BillingController extends Controller
 				$lineMeta
 			) {
 				$financialYear = FinancialYear::fromDate($validated['credit_note_date']);
-				$creditNumber = $this->allocateCreditNoteNumber($financialYear);
+				$billingCompany = $billing->billingCompany
+					?? BillingCompany::find($billing->company_id)
+					?? BillingCompany::defaultCompany();
+				if (! $billingCompany) {
+					throw ValidationException::withMessages(['error' => 'Billing company is required for credit notes.']);
+				}
+				$creditNumber = $this->allocateCreditNoteNumber($financialYear, $billingCompany);
+				$companySnapshot = is_array($billing->billing_company_snapshot) && $billing->billing_company_snapshot !== []
+					? $billing->billing_company_snapshot
+					: $billingCompany->toInvoiceSnapshot(
+						$billing->selected_company_address,
+						$billing->selected_company_address_label
+					);
 
 				$creditNote = Invoice::create($this->buildInvoiceAttributes(
 					invoiceNumber: $creditNumber,
@@ -725,7 +780,9 @@ class BillingController extends Controller
 					selectedCompanyAddressLabel: $billing->selected_company_address_label ?? 'Address 1',
 					buyerLogoPath: $billing->buyer_logo,
 					roundOff: 0,
-					updating: null
+					updating: null,
+					billingCompany: $billingCompany,
+					companySnapshot: $companySnapshot
 				) + [
 					'document_type' => 'credit_note',
 					'original_invoice_id' => $billing->id,
@@ -821,9 +878,9 @@ class BillingController extends Controller
 		$copyType = request()->string('copy')->lower()->toString();
 		$copyType = $copyType === 'duplicate' ? 'duplicate' : 'customer';
 
-		$billing->load(['customer', 'productItems', 'creator']);
+		$billing->load(['customer', 'productItems', 'creator', 'billingCompany']);
 
-		$company = Setting::getCompanySettings();
+		$company = $billing->resolvedBillingCompanySettings();
 		$companyAddress = trim((string) ($billing->selected_company_address ?: $company['company_address'] ?? ''));
 
 		$lineItems = ($billing->productItems ?? collect())->map(function (InvoiceProductItem $item) {
@@ -882,8 +939,8 @@ class BillingController extends Controller
 			'tax_amount_in_words' => $taxAmountInWords,
 			'hsn_summary' => $this->buildHsnSummary($billing),
 			'company_address' => $companyAddress,
-			'payment_mode' => $billing->payment_mode ?: Setting::getValue('payment_mode', ''),
-			'payment_terms' => $billing->payment_terms ?? '',
+			'payment_mode' => $billing->payment_mode ?: ($company['payment_mode'] ?? Setting::getValue('payment_mode', '')),
+			'payment_terms' => $billing->payment_terms ?? ($company['payment_terms'] ?? ''),
 			'reference_number' => $billing->reference_number ?? '',
 		]));
 
@@ -963,6 +1020,7 @@ class BillingController extends Controller
 	protected function validateInvoicePayload(Request $request, bool $creating): array
 	{
 		$rules = [
+			'company_id' => ($creating ? 'required' : 'nullable').'|exists:billing_companies,id',
 			'invoice_date' => ($creating ? 'required' : 'nullable').'|date',
 			'selected_company_address' => 'nullable|string|max:1000',
 			'selected_company_address_label' => 'nullable|string|max:100',
@@ -1235,7 +1293,9 @@ class BillingController extends Controller
 		string $selectedCompanyAddressLabel,
 		?string $buyerLogoPath,
 		float $roundOff,
-		?Invoice $updating
+		?Invoice $updating,
+		?BillingCompany $billingCompany = null,
+		?array $companySnapshot = null
 	): array {
 		$preTax = round((float) $totals['taxable_amount'] + (float) $totals['exempted_amount'], 2);
 		$supplyType = $headerContext['supply_type'];
@@ -1296,6 +1356,13 @@ class BillingController extends Controller
 			'notes' => $validated['notes'] ?? null,
 		];
 
+		if ($billingCompany) {
+			$data['company_id'] = $billingCompany->id;
+		}
+		if ($companySnapshot !== null) {
+			$data['billing_company_snapshot'] = $companySnapshot;
+		}
+
 		if ($updating) {
 			$data['updated_by'] = Auth::id();
 		} else {
@@ -1332,12 +1399,13 @@ class BillingController extends Controller
 		}
 	}
 
-	protected function allocateInvoiceNumber(string $financialYear): string
+	protected function allocateInvoiceNumber(string $financialYear, BillingCompany $company): string
 	{
-		$format = Setting::getValue('invoice_number_format', '{n}/{fy}');
-		$sequenceStart = (int) Setting::getValue('invoice_sequence_start', '1');
+		$format = $company->invoice_number_format ?: Setting::getValue('invoice_number_format', '{n}/{fy}');
+		$sequenceStart = (int) ($company->invoice_sequence_start ?: Setting::getValue('invoice_sequence_start', '1'));
 
 		$numbers = Invoice::query()
+			->where('company_id', $company->id)
 			->where('financial_year', $financialYear)
 			->where(function ($q) {
 				$q->whereNull('document_type')
@@ -1399,12 +1467,16 @@ class BillingController extends Controller
 		return null;
 	}
 
-	protected function resolveCompanyAddress(array $validated, ?Invoice $billing = null): array
+	protected function resolveCompanyAddress(array $validated, ?Invoice $billing = null, ?BillingCompany $company = null): array
 	{
 		$selectedCompanyAddress = trim((string) ($validated['selected_company_address'] ?? ''));
 		$selectedCompanyAddressLabel = trim((string) ($validated['selected_company_address_label'] ?? ''));
 		if ($selectedCompanyAddress === '') {
-			$selectedCompanyAddress = trim((string) ($billing->selected_company_address ?? (Setting::getCompanyAddresses()[0] ?? Setting::getValue('company_address', ''))));
+			$fallbackAddresses = $company
+				? collect($company->address_options)->pluck('value')->all()
+				: Setting::getCompanyAddresses();
+			$fallback = $fallbackAddresses[0] ?? ($company?->composedAddress() ?: Setting::getValue('company_address', ''));
+			$selectedCompanyAddress = trim((string) ($billing->selected_company_address ?? $fallback));
 		}
 		if ($selectedCompanyAddressLabel === '') {
 			$selectedCompanyAddressLabel = trim((string) ($billing->selected_company_address_label ?? 'Address 1'));
@@ -1421,11 +1493,19 @@ class BillingController extends Controller
 			|| (float) ($billing->igst_amount ?? 0) > 0;
 	}
 
-	private function getCompanyAddressOptions(): array
+	private function getCompanyAddressOptions(?BillingCompany $company = null): array
 	{
-		$addresses = Setting::getCompanyAddresses();
-		if (empty($addresses)) {
-			$addresses = [Setting::getValue('company_address', '')];
+		if ($company) {
+			$addresses = collect($company->address_options)->pluck('value')->all();
+			if ($addresses === []) {
+				$composed = $company->composedAddress();
+				$addresses = $composed !== '' ? [$composed] : [];
+			}
+		} else {
+			$addresses = Setting::getCompanyAddresses();
+			if (empty($addresses)) {
+				$addresses = [Setting::getValue('company_address', '')];
+			}
 		}
 
 		return collect($addresses)
@@ -1446,6 +1526,33 @@ class BillingController extends Controller
 			->toArray();
 	}
 
+	protected function activeBillingCompaniesForForms(?int $includeId = null)
+	{
+		return BillingCompany::query()
+			->where(function ($q) use ($includeId) {
+				$q->where('is_active', true);
+				if ($includeId) {
+					$q->orWhere('id', $includeId);
+				}
+			})
+			->orderByDesc('is_default')
+			->orderBy('name')
+			->get();
+	}
+
+	protected function resolveBillingCompany(int $companyId, int|string|null $allowInactiveId = null): BillingCompany
+	{
+		$company = BillingCompany::findOrFail($companyId);
+
+		if (! $company->is_active && (int) $allowInactiveId !== (int) $company->id) {
+			throw ValidationException::withMessages([
+				'company_id' => 'Selected billing company is inactive.',
+			]);
+		}
+
+		return $company;
+	}
+
 	protected function returnedQuantityForLine(int $invoiceProductItemId): float
 	{
 		return (float) CreditNoteItem::query()
@@ -1459,11 +1566,12 @@ class BillingController extends Controller
 			->sum('quantity_returned');
 	}
 
-	protected function allocateCreditNoteNumber(string $financialYear): string
+	protected function allocateCreditNoteNumber(string $financialYear, BillingCompany $company): string
 	{
-		$sequenceStart = (int) Setting::getValue('invoice_sequence_start', '1');
+		$sequenceStart = (int) ($company->invoice_sequence_start ?: Setting::getValue('invoice_sequence_start', '1'));
 
 		$numbers = Invoice::query()
+			->where('company_id', $company->id)
 			->where('document_type', 'credit_note')
 			->where('financial_year', $financialYear)
 			->lockForUpdate()
