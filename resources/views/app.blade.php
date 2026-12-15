@@ -15,10 +15,10 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@100;200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-        <!-- Scripts: entry only — Inertia pages load via import.meta.glob (do not @vite each page) -->
+        <!-- Scripts: entry only; Inertia pages load via import.meta.glob -->
         @routes
         @viteReactRefresh
-        @vite(['resources/js/app.jsx'])
+        @vite('resources/js/app.jsx')
         @inertiaHead
     </head>
     <body class="font-sans antialiased font-body">
