@@ -140,8 +140,7 @@ export default function Create({ auth, vendors, customers, flash }) {
         const hasIgst = igstPct > 0;
 
         if (!hasCgst && !hasSgst && !hasIgst) {
-            window.showError?.('Please enter either IGST or CGST & SGST.');
-            return false;
+            return true;
         }
 
         if ((hasCgst && !hasSgst) || (!hasCgst && hasSgst)) {

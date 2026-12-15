@@ -38,8 +38,13 @@
         const { data, setData, post, processing, errors } = useForm({
             po_date: new Date().toISOString().split('T')[0],
             inv_cha_no: '',
+            supplier_invoice_number: '',
+            supplier_invoice_date: '',
             vendor_id: '',
             vendor_address: '',
+            vendor_gstin: '',
+            vendor_state: '',
+            vendor_state_code: '',
             deliver_address: '',
             expected_delivery: '',
             attachments: [],
@@ -51,6 +56,7 @@
                     item_picker_open: true,
                     hsn_code: '',
                     quantity: '0',
+                    unit_id: '',
                     unit_price: '0',
                     discount_percentage: '0',
                     net_rate: 0,
@@ -226,7 +232,10 @@
             setData(prevData => ({
                 ...prevData,
                 vendor_id: vendorId,
-                vendor_address: vendor ? vendor.address || '' : ''
+                vendor_address: vendor ? vendor.address || '' : '',
+                vendor_gstin: vendor?.gst_number || '',
+                vendor_state: vendor?.state || '',
+                vendor_state_code: vendor?.state_code || '',
             }));
         };
 
@@ -248,6 +257,7 @@
                     item_picker_open: true,
                     hsn_code: '',
                     quantity: '0',
+                    unit_id: '',
                     unit_price: '0',
                     discount_percentage: '0',
                     net_rate: 0,
@@ -279,6 +289,7 @@
                     newItems[index].item_picker_open = false;
                     newItems[index].hsn_code = item.hsn_code || '';
                     newItems[index].gst_percentage = item.gst_percentage || 0;
+                    newItems[index].unit_id = item.primary_unit_id ? String(item.primary_unit_id) : '';
                     newItems[index].unit_price = String(item.default_unit_price || 0);
                 } else {
                     newItems[index].item_search = '';
@@ -324,8 +335,7 @@
             const hasIgst = igstPct > 0;
 
             if (!hasCgst && !hasSgst && !hasIgst) {
-                window.showError?.('Please enter either IGST or CGST & SGST.');
-                return false;
+                return true;
             }
 
             if ((hasCgst && !hasSgst) || (!hasCgst && hasSgst)) {
@@ -416,12 +426,18 @@
             const submitData = {
                 po_date: data.po_date,
                 inv_cha_no: data.inv_cha_no || '',
+                supplier_invoice_number: data.supplier_invoice_number || '',
+                supplier_invoice_date: data.supplier_invoice_date || '',
                 vendor_id: data.vendor_id,
                 vendor_address: data.vendor_address,
+                vendor_gstin: data.vendor_gstin || '',
+                vendor_state: data.vendor_state || '',
+                vendor_state_code: data.vendor_state_code || '',
                 deliver_address: data.deliver_address,
                 expected_delivery: data.expected_delivery || '',
                 items: data.items.map(item => ({
                     item_id: item.item_id,
+                    unit_id: item.unit_id || null,
                     hsn_code: (item.hsn_code || '').trim(),
                     quantity: parseFloat(item.quantity) || 0,
                     unit_price: parseFloat(item.unit_price) || 0,
@@ -547,6 +563,36 @@
 
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                            Supplier Invoice No.
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={data.supplier_invoice_number}
+                                            onChange={(e) => setData('supplier_invoice_number', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        />
+                                        {errors.supplier_invoice_number && (
+                                            <div className="text-red-500 text-sm mt-1">{errors.supplier_invoice_number}</div>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                            Supplier Invoice Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={data.supplier_invoice_date}
+                                            onChange={(e) => setData('supplier_invoice_date', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        />
+                                        {errors.supplier_invoice_date && (
+                                            <div className="text-red-500 text-sm mt-1">{errors.supplier_invoice_date}</div>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                             Expected Delivery Date
                                         </label>
                                         <input
@@ -587,6 +633,43 @@
                                             rows={2}
                                             readOnly
                                             className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                            Vendor GSTIN
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={data.vendor_gstin}
+                                            onChange={(e) => setData('vendor_gstin', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                            Vendor State
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={data.vendor_state}
+                                            onChange={(e) => setData('vendor_state', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                            Vendor State Code
+                                        </label>
+                                        <input
+                                            type="text"
+                                            maxLength={4}
+                                            value={data.vendor_state_code}
+                                            onChange={(e) => setData('vendor_state_code', e.target.value)}
+                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                         />
                                     </div>
 

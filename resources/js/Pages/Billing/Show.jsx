@@ -14,6 +14,8 @@ export default function Show({ invoice, flash }) {
         notes: ''
     });
 
+    const cancelForm = useForm({});
+
     useEffect(() => {
         if (flash?.success) {
             window.showSuccess(flash.success);
@@ -104,6 +106,15 @@ export default function Show({ invoice, flash }) {
         });
     };
 
+    const handleCancelInvoice = () => {
+        if (!confirm('Cancel this invoice? Stock movements will be reversed.')) {
+            return;
+        }
+        cancelForm.post(route('billing.cancel', invoice.id));
+    };
+
+    const isCancelled = invoice.status === 'cancelled' || invoice.cancelled_at;
+
     const getPaymentStatusBadge = () => {
         const status = invoice.payment_status;
         const classes = {
@@ -185,6 +196,16 @@ export default function Show({ invoice, flash }) {
                         >
                             Download Duplicate Copy
                         </a>
+                        {!isCancelled && (
+                            <button
+                                type="button"
+                                onClick={handleCancelInvoice}
+                                disabled={cancelForm.processing}
+                                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 disabled:opacity-50"
+                            >
+                                {cancelForm.processing ? 'Cancelling...' : 'Cancel Invoice'}
+                            </button>
+                        )}
                         <Link
                             href={route('billing.index')}
                             className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors duration-200"

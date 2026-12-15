@@ -77,6 +77,22 @@ class SettingsSeeder extends Seeder
         );
 
         Setting::updateOrCreate(
+            ['key' => 'company_state'],
+            [
+                'value' => '',
+                'description' => 'Company State (place of supply / GST)',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'company_state_code'],
+            [
+                'value' => '',
+                'description' => 'Company State Code (2-digit GST)',
+            ]
+        );
+
+        Setting::updateOrCreate(
             ['key' => 'company_logo'],
             [
                 'value' => '',

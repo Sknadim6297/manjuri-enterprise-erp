@@ -18,17 +18,19 @@ class SuperAdminSeeder extends Seeder
 
         // Keep super admin credentials deterministic for server deployment.
         User::updateOrCreate(
-            ['email' => 'superadmin@gmail.com'],
+            ['email' => env('SEED_ADMIN_EMAIL', 'superadmin@gmail.com')],
             [
                 'name' => 'Super Admin',
-                'password' => Hash::make('super123'),
+                // Override via SEED_ADMIN_PASSWORD before production deploy. Default is for local bootstrap only.
+                'password' => Hash::make(env('SEED_ADMIN_PASSWORD', 'super123')),
                 'is_super_admin' => true,
                 'role_id' => $superAdminRole?->id,
             ]
         );
 
+        $email = env('SEED_ADMIN_EMAIL', 'superadmin@gmail.com');
         $this->command->info('Super admin user created successfully!');
-        $this->command->info('Email: superadmin@gmail.com');
-        $this->command->info('Password: super123');
+        $this->command->info('Email: '.$email);
+        $this->command->warn('Set SEED_ADMIN_PASSWORD in .env before production. Do not keep the local default password.');
     }
 }

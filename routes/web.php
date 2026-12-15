@@ -72,6 +72,7 @@ Route::middleware('auth')->group(function () {
         Route::get('billing/{billing}/download', [BillingController::class, 'download'])->name('billing.download');
         Route::post('billing/{billing}/payments', [BillingController::class, 'addPayment'])->name('billing.payments.add');
         Route::get('payments/{payment}/receipt', [BillingController::class, 'downloadPaymentReceipt'])->name('payments.receipt');
+        Route::post('billing/{billing}/cancel', [BillingController::class, 'cancel'])->name('billing.cancel');
         Route::resource('billing', BillingController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     });
 
@@ -89,6 +90,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('permission:stock_management')->group(function () {
         Route::get('stocks', [\App\Http\Controllers\StockController::class, 'index'])->name('stocks.index');
+        Route::post('stocks/{stock}/adjust', [\App\Http\Controllers\StockController::class, 'adjust'])->name('stocks.adjust');
         Route::get('stocks/{stock}', [\App\Http\Controllers\StockController::class, 'show'])->name('stocks.show');
     });
 

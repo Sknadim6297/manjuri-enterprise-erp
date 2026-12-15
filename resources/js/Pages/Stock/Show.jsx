@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import SidebarLayout from '../../Layouts/SidebarLayout';import { route } from '@/utils/route';import { 
     ArrowLeftIcon, 
     ExclamationTriangleIcon,
@@ -9,7 +9,23 @@ import SidebarLayout from '../../Layouts/SidebarLayout';import { route } from '@
     AdjustmentsHorizontalIcon
 } from '@heroicons/react/24/outline';
 
-export default function Show({ auth, stock, flash }) {
+export default function Show({ auth, stock, movements = [], flash }) {
+    const movementRows = movements.length > 0 ? movements : (stock.stock_movements || []);
+
+    const { data, setData, post, processing, errors, reset } = useForm({
+        quantity: '',
+        direction: 'in',
+        adjustment_date: new Date().toISOString().split('T')[0],
+        reason: '',
+    });
+
+    const submitAdjustment = (e) => {
+        e.preventDefault();
+        post(route('stocks.adjust', stock.id), {
+            preserveScroll: true,
+            onSuccess: () => reset('quantity', 'reason'),
+        });
+    };
     // Show flash messages as toasts
     useEffect(() => {
         if (flash?.success) {
@@ -107,12 +123,8 @@ export default function Show({ auth, stock, flash }) {
                                     </button>
                                 </div>
                                 
-                                {/* Read-only notice */}
                                 <div className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 bg-primary-50 dark:bg-primary-900/20 px-3 sm:px-4 py-2 rounded-lg border border-primary-200 dark:border-primary-800">
-                                    <svg className="w-3 h-3 sm:w-4 sm:h-4 inline mr-1 sm:mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                    <span className="hidden sm:inline">Read-only: </span>Auto-managed
+                                    Per product + unit ledger (quantities are never merged across units)
                                 </div>
                             </div>
                         </div>
@@ -173,9 +185,9 @@ export default function Show({ auth, stock, flash }) {
                             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6 transition-colors duration-200">
                                 <h2 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-white mb-4 sm:mb-6">Stock Movements</h2>
                                 
-                                {stock.stock_movements && stock.stock_movements.length > 0 ? (
+                                {movementRows.length > 0 ? (
                                     <div className="space-y-3 sm:space-y-4">
-                                        {stock.stock_movements.map((movement) => (
+                                        {movementRows.map((movement) => (
                                             <div key={movement.id} className="border border-gray-200 dark:border-gray-600 rounded-lg p-3 sm:p-4">
                                                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-2 sm:space-y-0">
                                                     <div className="flex items-center space-x-3">
@@ -273,6 +285,35 @@ export default function Show({ auth, stock, flash }) {
                                         </span>
                                     </div>
                                 </div>
+                            </div>
+
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6 transition-colors duration-200">
+                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Ledger</h3>
+                                <div className="space-y-2 text-sm">
+                                    <div className="flex justify-between"><span className="text-gray-500">Opening</span><span>{parseFloat(stock.opening_stock || 0).toFixed(3)}</span></div>
+                                    <div className="flex justify-between"><span className="text-gray-500">Total in</span><span>{parseFloat(stock.total_in || 0).toFixed(3)}</span></div>
+                                    <div className="flex justify-between"><span className="text-gray-500">Total out</span><span>{parseFloat(stock.total_out || 0).toFixed(3)}</span></div>
+                                    <div className="flex justify-between font-medium"><span>Available</span><span>{parseFloat(stock.available ?? stock.quantity_on_hand).toFixed(3)}</span></div>
+                                </div>
+                            </div>
+
+                            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 sm:p-6 transition-colors duration-200">
+                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Stock Adjustment</h3>
+                                <form onSubmit={submitAdjustment} className="space-y-3">
+                                    <select value={data.direction} onChange={(e) => setData('direction', e.target.value)} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 px-3 py-2 text-sm">
+                                        <option value="in">Increase (IN)</option>
+                                        <option value="out">Decrease (OUT)</option>
+                                    </select>
+                                    <input type="number" min="0.001" step="0.001" value={data.quantity} onChange={(e) => setData('quantity', e.target.value)} placeholder="Quantity" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 px-3 py-2 text-sm" />
+                                    <input type="date" value={data.adjustment_date} onChange={(e) => setData('adjustment_date', e.target.value)} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 px-3 py-2 text-sm" />
+                                    <textarea value={data.reason} onChange={(e) => setData('reason', e.target.value)} rows={3} placeholder="Reason (required)" className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 px-3 py-2 text-sm" />
+                                    {(errors.quantity || errors.reason || errors.error) && (
+                                        <p className="text-sm text-red-600">{errors.quantity || errors.reason || errors.error}</p>
+                                    )}
+                                    <button type="submit" disabled={processing} className="w-full bg-primary-600 hover:bg-primary-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-60">
+                                        {processing ? 'Saving…' : 'Save adjustment'}
+                                    </button>
+                                </form>
                             </div>
 
                             {/* Reorder Information */}

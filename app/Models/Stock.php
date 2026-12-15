@@ -15,10 +15,14 @@ class Stock extends Model
 
     protected $fillable = [
         'item_id',
+        'unit_id',
         'item_name',
         'item_description',
         'unit',
         'quantity_on_hand',
+        'opening_stock',
+        'total_in',
+        'total_out',
         'unit_cost',
         'selling_price',
         'total_value',
@@ -29,11 +33,14 @@ class Stock extends Model
     ];
 
     protected $casts = [
-        'quantity_on_hand' => 'decimal:2',
+        'quantity_on_hand' => 'decimal:3',
+        'opening_stock' => 'decimal:3',
+        'total_in' => 'decimal:3',
+        'total_out' => 'decimal:3',
         'unit_cost' => 'decimal:2',
         'selling_price' => 'decimal:2',
         'total_value' => 'decimal:2',
-        'reorder_level' => 'integer'
+        'reorder_level' => 'integer',
     ];
 
     /**
@@ -50,6 +57,11 @@ class Stock extends Model
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
+    }
+
+    public function unitRef(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'unit_id');
     }
 
     public function consumableServices(): BelongsToMany

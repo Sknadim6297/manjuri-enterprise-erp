@@ -9,9 +9,12 @@ import SidebarLayout from '../../Layouts/SidebarLayout';import { route } from '@
     TableCellsIcon
 } from '@heroicons/react/24/outline';
 
-export default function Index({ auth, stocks, filters, flash }) {
+export default function Index({ auth, stocks, filters, flash, categories = [], items = [], units = [] }) {
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
-    const [showLowStock, setShowLowStock] = useState(filters.low_stock || false);
+    const [showLowStock, setShowLowStock] = useState(Boolean(filters.low_stock));
+    const [categoryId, setCategoryId] = useState(filters.category_id || '');
+    const [itemId, setItemId] = useState(filters.item_id || '');
+    const [unitId, setUnitId] = useState(filters.unit_id || '');
 
     // Show flash messages as toasts
     useEffect(() => {
@@ -26,13 +29,19 @@ export default function Index({ auth, stocks, filters, flash }) {
     const handleSearch = () => {
         router.get(route('stocks.index'), {
             search: searchTerm,
-            low_stock: showLowStock ? 1 : 0
+            low_stock: showLowStock ? 1 : 0,
+            category_id: categoryId || undefined,
+            item_id: itemId || undefined,
+            unit_id: unitId || undefined,
         });
     };
 
     const clearFilters = () => {
         setSearchTerm('');
         setShowLowStock(false);
+        setCategoryId('');
+        setItemId('');
+        setUnitId('');
         router.get(route('stocks.index'));
     };
 
@@ -41,8 +50,10 @@ export default function Index({ auth, stocks, filters, flash }) {
     };
 
     const isLowStock = (stock) => {
-        return stock.quantity_on_hand <= stock.reorder_level;
+        return stock.stock_status === 'low' || stock.quantity_on_hand <= stock.reorder_level;
     };
+
+    const formatQty = (value) => parseFloat(value || 0).toFixed(3);
 
     const handleExportPDF = () => {
         const params = new URLSearchParams();
@@ -130,6 +141,38 @@ export default function Index({ auth, stocks, filters, flash }) {
                                     />
                                 </div>
                             </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full lg:w-auto">
+                                <select
+                                    value={categoryId}
+                                    onChange={(e) => setCategoryId(e.target.value)}
+                                    className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                >
+                                    <option value="">All categories</option>
+                                    {categories.map((category) => (
+                                        <option key={category.id} value={category.id}>{category.name}</option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={itemId}
+                                    onChange={(e) => setItemId(e.target.value)}
+                                    className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                >
+                                    <option value="">All products</option>
+                                    {items.map((item) => (
+                                        <option key={item.id} value={item.id}>{item.item_code} — {item.name}</option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={unitId}
+                                    onChange={(e) => setUnitId(e.target.value)}
+                                    className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                >
+                                    <option value="">All units</option>
+                                    {units.map((unit) => (
+                                        <option key={unit.id} value={unit.id}>{unit.name}</option>
+                                    ))}
+                                </select>
+                            </div>
                             <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:space-y-0 sm:space-x-4">
                                 <div className="flex items-center space-x-2">
                                     <input
@@ -175,13 +218,16 @@ export default function Index({ auth, stocks, filters, flash }) {
                                             Unit
                                         </th>
                                         <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                                            Quantity
+                                            Opening
                                         </th>
                                         <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                                            Unit Cost
+                                            In / Out
                                         </th>
                                         <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
-                                            Total Value
+                                            Available
+                                        </th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
+                                            Minimum
                                         </th>
                                         <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">
                                             Status
@@ -213,20 +259,21 @@ export default function Index({ auth, stocks, filters, flash }) {
                                                 <td className="px-6 py-4 text-sm text-gray-900 dark:text-white">
                                                     {stock.unit?.toUpperCase()}
                                                 </td>
+                                                <td className="px-6 py-4 text-sm text-gray-900 dark:text-white">{formatQty(stock.opening_stock)}</td>
+                                                <td className="px-6 py-4 text-sm text-gray-900 dark:text-white">
+                                                    <span className="text-green-700 dark:text-green-300">{formatQty(stock.total_in)}</span>
+                                                    <span className="text-gray-400 mx-1">/</span>
+                                                    <span className="text-red-700 dark:text-red-300">{formatQty(stock.total_out)}</span>
+                                                </td>
                                                 <td className="px-6 py-4 text-sm text-gray-900 dark:text-white">
                                                     <div className="flex items-center">
-                                                        {parseFloat(stock.quantity_on_hand).toFixed(2)}
+                                                        {formatQty(stock.available ?? stock.quantity_on_hand)}
                                                         {isLowStock(stock) && (
                                                             <ExclamationTriangleIcon className="w-4 h-4 text-red-500 ml-2" title="Low Stock" />
                                                         )}
                                                     </div>
                                                 </td>
-                                                <td className="px-6 py-4 text-sm text-gray-900 dark:text-white">
-                                                    {formatCurrency(stock.unit_cost)}
-                                                </td>
-                                                <td className="px-6 py-4 text-sm text-gray-900 dark:text-white">
-                                                    {formatCurrency(stock.total_value)}
-                                                </td>
+                                                <td className="px-6 py-4 text-sm text-gray-900 dark:text-white">{formatQty(stock.minimum_stock ?? stock.reorder_level)}</td>
                                                 <td className="px-6 py-4">
                                                     {isLowStock(stock) ? (
                                                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
@@ -260,7 +307,7 @@ export default function Index({ auth, stocks, filters, flash }) {
                                         ))
                                     ) : (
                                         <tr>
-                                            <td colSpan={8} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                                            <td colSpan={9} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                                                 <div className="flex flex-col items-center">
                                                     <AdjustmentsHorizontalIcon className="w-12 h-12 mb-4 text-gray-300 dark:text-gray-600" />
                                                     <p className="text-lg">No stock items found</p>
@@ -312,24 +359,30 @@ export default function Index({ auth, stocks, filters, flash }) {
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <span className="text-gray-500 dark:text-gray-400 text-xs">Quantity:</span>
+                                                    <span className="text-gray-500 dark:text-gray-400 text-xs">Available:</span>
                                                     <div className="font-medium text-gray-900 dark:text-white flex items-center">
-                                                        {parseFloat(stock.quantity_on_hand).toFixed(2)}
+                                                        {formatQty(stock.available ?? stock.quantity_on_hand)}
                                                         {isLowStock(stock) && (
                                                             <ExclamationTriangleIcon className="w-3 h-3 text-red-500 ml-1" />
                                                         )}
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <span className="text-gray-500 dark:text-gray-400 text-xs">Unit Cost:</span>
+                                                    <span className="text-gray-500 dark:text-gray-400 text-xs">In / Out:</span>
                                                     <div className="font-medium text-gray-900 dark:text-white">
-                                                        {formatCurrency(stock.unit_cost)}
+                                                        {formatQty(stock.total_in)} / {formatQty(stock.total_out)}
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <span className="text-gray-500 dark:text-gray-400 text-xs">Total Value:</span>
+                                                    <span className="text-gray-500 dark:text-gray-400 text-xs">Minimum:</span>
                                                     <div className="font-medium text-gray-900 dark:text-white">
-                                                        {formatCurrency(stock.total_value)}
+                                                        {formatQty(stock.minimum_stock ?? stock.reorder_level)}
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <span className="text-gray-500 dark:text-gray-400 text-xs">Opening:</span>
+                                                    <div className="font-medium text-gray-900 dark:text-white">
+                                                        {formatQty(stock.opening_stock)}
                                                     </div>
                                                 </div>
                                             </div>

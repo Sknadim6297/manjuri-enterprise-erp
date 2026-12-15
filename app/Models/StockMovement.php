@@ -13,6 +13,10 @@ class StockMovement extends Model
 
     protected $fillable = [
         'stock_id',
+        'unit_id',
+        'unit_name',
+        'direction',
+        'conversion_factor_snapshot',
         'movement_type', // 'in', 'out', 'adjustment'
         'quantity',
         'unit_cost',

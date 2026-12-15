@@ -1,43 +1,164 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useCallback } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
 
-export default function Create({ customers, services, categories, companyAddressOptions = [], prefillCustomerId, flash }) {
+const ZERO_CLASSIFICATIONS = new Set(['exempted', 'exempt', 'nil_rated', 'non_gst']);
+
+const normalizeClassification = (value) => {
+    const v = String(value || 'taxable').toLowerCase().trim();
+    if (v === 'exempt') return 'exempted';
+    if (v === 'nil' || v === 'nil-rated') return 'nil_rated';
+    return v || 'taxable';
+};
+
+const isZeroRated = (classification) => ZERO_CLASSIFICATIONS.has(normalizeClassification(classification));
+
+const roundToTwo = (value) => Math.round((parseFloat(value) || 0) * 100) / 100;
+
+const formatCurrency = (value) => {
+    const amount = parseFloat(value || 0);
+    if (!Number.isFinite(amount)) {
+        return '₹0.00';
+    }
+    return `₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+const padStateCode = (code) => {
+    const digits = String(code || '').replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.padStart(2, '0').slice(0, 2);
+};
+
+const resolveRatesFromProduct = (product) => {
+    const master = product?.gst_master || product?.gstMaster || null;
+    const classification = normalizeClassification(product?.gst_classification || master?.classification);
+    const gstPercentage = parseFloat(product?.gst_percentage ?? master?.gst_percentage ?? 0) || 0;
+    let cgst = parseFloat(master?.cgst_percentage ?? 0) || 0;
+    let sgst = parseFloat(master?.sgst_percentage ?? 0) || 0;
+    let igst = parseFloat(master?.igst_percentage ?? 0) || 0;
+
+    if (gstPercentage > 0 && cgst <= 0 && sgst <= 0 && igst <= 0) {
+        cgst = roundToTwo(gstPercentage / 2);
+        sgst = roundToTwo(gstPercentage - cgst);
+        igst = gstPercentage;
+    }
+
+    return { classification, gstPercentage, cgst, sgst, igst, master };
+};
+
+const calculateLineTax = (row, supplyType) => {
+    const quantity = parseFloat(row.quantity) || 0;
+    const unitPrice = parseFloat(row.unit_price) || 0;
+    const gross = roundToTwo(quantity * unitPrice);
+    let discountAmount = parseFloat(row.discount_amount) || 0;
+    const discountPercent = parseFloat(row.discount_percentage) || 0;
+    if (discountAmount <= 0 && discountPercent > 0) {
+        discountAmount = roundToTwo((gross * discountPercent) / 100);
+    }
+    if (discountAmount > gross) {
+        discountAmount = gross;
+    }
+    const taxable = roundToTwo(gross - discountAmount);
+    const classification = normalizeClassification(row.gst_classification);
+
+    if (isZeroRated(classification)) {
+        return {
+            gross,
+            discountAmount,
+            taxable,
+            exempted: taxable,
+            taxableTaxable: 0,
+            cgst: 0,
+            sgst: 0,
+            igst: 0,
+            totalGst: 0,
+            lineTotal: taxable,
+        };
+    }
+
+    const rates = resolveRatesFromProduct({
+        gst_classification: classification,
+        gst_percentage: row.gst_percentage,
+        gst_master: row.gst_master,
+        gstMaster: row.gst_master,
+    });
+
+    let cgst = 0;
+    let sgst = 0;
+    let igst = 0;
+    let cgstRate = rates.cgst;
+    let sgstRate = rates.sgst;
+    let igstRate = rates.igst > 0 ? rates.igst : rates.gstPercentage;
+
+    if (supplyType === 'intra') {
+        if (cgstRate <= 0 && sgstRate <= 0 && rates.gstPercentage > 0) {
+            cgstRate = roundToTwo(rates.gstPercentage / 2);
+            sgstRate = roundToTwo(rates.gstPercentage - cgstRate);
+        }
+        cgst = roundToTwo((taxable * cgstRate) / 100);
+        sgst = roundToTwo((taxable * sgstRate) / 100);
+    } else {
+        igst = roundToTwo((taxable * igstRate) / 100);
+    }
+
+    const totalGst = roundToTwo(cgst + sgst + igst);
+
+    return {
+        gross,
+        discountAmount,
+        taxable,
+        exempted: 0,
+        taxableTaxable: taxable,
+        cgst,
+        sgst,
+        igst,
+        totalGst,
+        lineTotal: roundToTwo(taxable + totalGst),
+        cgstRate,
+        sgstRate,
+        igstRate,
+    };
+};
+
+export default function Create({
+    customers,
+    categories,
+    units = [],
+    companyAddressOptions = [],
+    companyStateCode = '',
+    prefillCustomerId,
+    flash,
+}) {
     const { data, setData, post, processing, errors } = useForm({
         invoice_date: new Date().toISOString().split('T')[0],
         customer_id: prefillCustomerId || '',
+        billing_address: '',
+        shipping_address: '',
+        place_of_supply: '',
+        place_of_supply_code: '',
+        payment_terms: '',
+        payment_mode: 'cash',
+        payment_method: 'cash',
+        reference_number: '',
+        delivery_details: '',
+        notes: '',
+        round_off: '',
+        advance_payment: '',
         selected_company_address: '',
         selected_company_address_label: '',
-        cgst_percentage: '',
-        sgst_percentage: '',
-        gst_percentage: '',
-        buyer_logo: undefined,
         product_items: [],
-        discount_percentage: '',
-        advance_payment: '',
-        payment_method: 'cash',
-        notes: ''
     });
 
     useEffect(() => {
         if (flash?.success) {
-            window.showSuccess(flash.success);
+            window.showSuccess?.(flash.success);
         }
         if (flash?.error) {
-            window.showError(flash.error);
+            window.showError?.(flash.error);
         }
     }, [flash]);
-
-    useEffect(() => {
-        const cgst = parseFloat(data.cgst_percentage) || 0;
-        const sgst = parseFloat(data.sgst_percentage) || 0;
-        const sum = cgst + sgst;
-        if (!Number.isNaN(sum)) {
-            setData('gst_percentage', String(sum));
-        }
-    }, [data.cgst_percentage, data.sgst_percentage]);
 
     useEffect(() => {
         if (!data.selected_company_address && companyAddressOptions.length > 0) {
@@ -47,138 +168,227 @@ export default function Create({ customers, services, categories, companyAddress
                 selected_company_address_label: companyAddressOptions[0].label,
             }));
         }
-    }, [companyAddressOptions, data.selected_company_address]);
+    }, [companyAddressOptions, data.selected_company_address, setData]);
 
     const categoryMap = useMemo(() => {
         const map = new Map();
-        categories.forEach((category) => map.set(String(category.id), category));
+        (categories || []).forEach((category) => map.set(String(category.id), category));
         return map;
     }, [categories]);
 
-    const productMap = useMemo(() => {
+    const itemMap = useMemo(() => {
         const map = new Map();
-        categories.forEach((category) => {
-            (category.items || []).forEach((product) => {
-                (product.stocks || []).forEach((stock) => {
-                    map.set(String(stock.id), {
-                        ...stock,
-                        category_id: String(category.id),
-                        category_name: category.name,
-                        category_discount_percentage: category.discount_percentage ?? 0,
-                        product_name: product.name,
-                        product_unit_type: product.unit_type,
-                    });
-                });
+        (categories || []).forEach((category) => {
+            (category.items || []).forEach((item) => {
+                map.set(String(item.id), { ...item, category_id: String(category.id) });
             });
         });
         return map;
     }, [categories]);
 
+    const unitMap = useMemo(() => {
+        const map = new Map();
+        (units || []).forEach((unit) => map.set(String(unit.id), unit));
+        return map;
+    }, [units]);
+
+    const resolveStockForItemUnit = useCallback((item, unitId) => {
+        if (!item) return null;
+        const stocks = item.stocks || [];
+        if (!unitId) return stocks[0] || null;
+
+        const byId = stocks.find((s) => String(s.unit_id) === String(unitId));
+        if (byId) return byId;
+
+        const unit = unitMap.get(String(unitId)) || (item.units || []).find((u) => String(u.id) === String(unitId));
+        if (!unit) return null;
+
+        const unitName = (unit.name || '').toLowerCase();
+        const unitCode = (unit.code || '').toLowerCase();
+        return (
+            stocks.find((s) => {
+                const stockUnit = String(s.unit || '').toLowerCase();
+                return stockUnit === unitName || (unitCode && stockUnit === unitCode);
+            }) || null
+        );
+    }, [unitMap]);
+
     const getCategoryProducts = (categoryId) => {
         const category = categoryMap.get(String(categoryId));
-
-        return (category?.items || [])
-            .map((product) => {
-                const stocks = [...(product.stocks || [])].sort((left, right) => {
-                    return (Number(left.id) || 0) - (Number(right.id) || 0);
-                });
-                const primaryStock = stocks[0];
-
-                if (!primaryStock) {
-                    return null;
-                }
-
-                return {
-                    ...product,
-                    stock_id: String(primaryStock.id),
-                    available_stock: stocks.reduce((sum, stock) => sum + (parseFloat(stock.quantity_on_hand || 0) || 0), 0),
-                };
-            })
-            .filter(Boolean);
+        return (category?.items || []).filter((item) => item.is_active !== false);
     };
 
     const selectedCustomer = useMemo(() => {
-        if (!data.customer_id) {
-            return null;
-        }
-
-        return customers.find((customer) => String(customer.id) === String(data.customer_id)) || null;
+        if (!data.customer_id) return null;
+        return customers.find((c) => String(c.id) === String(data.customer_id)) || null;
     }, [customers, data.customer_id]);
 
-    const selectedCustomerMainAddress = selectedCustomer?.address || '';
-    const selectedCustomerDeliveryAddress = selectedCustomer?.delivery_address || '';
-    const selectedCustomerEmail = selectedCustomer?.email || '';
+    useEffect(() => {
+        if (!selectedCustomer) return;
+
+        const billing = selectedCustomer.address || '';
+        const shipping = selectedCustomer.delivery_address || selectedCustomer.address || '';
+        const posName = selectedCustomer.state || '';
+        const posCode = padStateCode(selectedCustomer.state_code);
+
+        setData((prev) => ({
+            ...prev,
+            billing_address: billing,
+            shipping_address: shipping,
+            place_of_supply: posName,
+            place_of_supply_code: posCode,
+        }));
+    }, [selectedCustomer, setData]);
+
     const selectedCompanyAddress = useMemo(() => {
-        if (!data.selected_company_address) {
-            return null;
-        }
-        return companyAddressOptions.find((option) => option.value === data.selected_company_address) || null;
+        if (!data.selected_company_address) return null;
+        return companyAddressOptions.find((o) => o.value === data.selected_company_address) || null;
     }, [companyAddressOptions, data.selected_company_address]);
+
+    const companyCode = padStateCode(companyStateCode);
+    const customerCode = padStateCode(data.place_of_supply_code);
+    const supplyKnown = companyCode !== '' && customerCode !== '';
+    const supplyType = supplyKnown ? (companyCode === customerCode ? 'intra' : 'inter') : 'unknown';
+
+    const enrichRowFromProduct = (row, product, unitId) => {
+        const next = { ...row };
+        if (!product) {
+            next.item_id = '';
+            next.stock_id = '';
+            next.unit_id = '';
+            next.hsn_code = '';
+            next.gst_classification = '';
+            next.unit_price = '';
+            next.available_stock = 0;
+            return next;
+        }
+
+        const rates = resolveRatesFromProduct(product);
+        const allowedUnits = product.units?.length ? product.units : [];
+        let resolvedUnitId = unitId || next.unit_id;
+
+        if (!resolvedUnitId && product.primary_unit_id) {
+            resolvedUnitId = String(product.primary_unit_id);
+        }
+        if (!resolvedUnitId && allowedUnits[0]) {
+            resolvedUnitId = String(allowedUnits[0].id);
+        }
+
+        const stock = resolveStockForItemUnit(product, resolvedUnitId);
+        next.item_id = String(product.id);
+        next.unit_id = resolvedUnitId ? String(resolvedUnitId) : '';
+        next.stock_id = stock ? String(stock.id) : '';
+        next.hsn_code = product.hsn_code || '';
+        next.gst_classification = rates.classification;
+        next.gst_percentage = rates.gstPercentage;
+        next.gst_master = product.gst_master || product.gstMaster || null;
+
+        const sellingRate =
+            parseFloat(product.selling_rate) ||
+            parseFloat(product.selling_price) ||
+            parseFloat(product.default_unit_price) ||
+            0;
+
+        if (!next.unit_price || parseFloat(next.unit_price) === 0) {
+            next.unit_price = sellingRate > 0 ? String(sellingRate) : '';
+        }
+
+        if (stock) {
+            next.available_stock = parseFloat(stock.quantity_on_hand || 0) || 0;
+        } else {
+            const allStock = (product.stocks || []).reduce(
+                (sum, s) => sum + (parseFloat(s.quantity_on_hand || 0) || 0),
+                0
+            );
+            next.available_stock = allStock;
+        }
+
+        return next;
+    };
+
+    const recalcRowAmounts = (row, categoryDefaultDiscount) => {
+        const next = { ...row };
+        const quantity = parseFloat(next.quantity) || 0;
+        const unitPrice = parseFloat(next.unit_price) || 0;
+        const grossAmount = roundToTwo(quantity * unitPrice);
+        const discountPercent =
+            parseFloat(next.discount_percentage) > 0
+                ? parseFloat(next.discount_percentage)
+                : parseFloat(categoryDefaultDiscount || 0);
+        const discountAmount = roundToTwo((grossAmount * discountPercent) / 100);
+        next.discount_percentage = String(discountPercent);
+        next.discount_amount = discountAmount;
+        next.line_total = Math.max(0, roundToTwo(grossAmount - discountAmount));
+        return next;
+    };
+
+    const evaluateStockWarning = (row) => {
+        const product = itemMap.get(String(row.item_id));
+        const stock = product ? resolveStockForItemUnit(product, row.unit_id) : null;
+        const availableStock = stock
+            ? parseFloat(stock.quantity_on_hand || 0)
+            : parseFloat(row.available_stock || 0);
+        const requiredQty = parseFloat(row.quantity || 0);
+        const insufficient = !!row.stock_id && requiredQty > 0 && requiredQty > availableStock;
+        return { insufficient, availableStock };
+    };
 
     const addProductItem = () => {
         setData('product_items', [
             ...data.product_items,
             {
                 category_id: '',
+                item_id: '',
                 stock_id: '',
-                hsn_code: '',
+                unit_id: '',
                 quantity: '1',
                 unit_price: '',
                 discount_percentage: '',
                 discount_amount: '',
+                hsn_code: '',
+                gst_classification: '',
                 available_stock: 0,
                 stock_warning: false,
-                total: 0,
-            }
+                line_total: 0,
+            },
         ]);
-    };
-
-    const evaluateStockWarning = (row) => {
-        const product = productMap.get(String(row.stock_id));
-        const availableStock = parseFloat(product?.quantity_on_hand || 0);
-        const requiredQty = parseFloat(row.quantity || 0);
-        const insufficient = !!row.stock_id && requiredQty > 0 && requiredQty > availableStock;
-
-        return {
-            insufficient,
-            availableStock,
-        };
     };
 
     const updateProductItem = (index, field, value) => {
         const items = [...data.product_items];
         const wasInsufficient = !!items[index].stock_warning;
-        items[index][field] = value;
+        items[index] = { ...items[index], [field]: value };
+
+        const category = categoryMap.get(String(items[index].category_id));
+        const categoryDiscount = category?.discount_percentage ?? 0;
 
         if (field === 'category_id') {
-            const category = categoryMap.get(String(value));
+            items[index].item_id = '';
             items[index].stock_id = '';
+            items[index].unit_id = '';
             items[index].hsn_code = '';
             items[index].unit_price = '';
+            items[index].gst_classification = '';
             items[index].discount_percentage = category ? String(category.discount_percentage ?? 0) : '0';
             items[index].discount_amount = '';
+            items[index].available_stock = 0;
+            items[index].stock_warning = false;
         }
 
-        if (field === 'stock_id') {
-            const product = productMap.get(value);
-            const defaultPrice = product ? (parseFloat(product.selling_price) || parseFloat(product.unit_cost) || 0) : '';
-            items[index].unit_price = defaultPrice;
-            items[index].hsn_code = product?.item?.hsn_code || '';
-            if (!items[index].category_id && product?.category_id) {
-                items[index].category_id = String(product.category_id);
-            }
-            if (!items[index].discount_percentage || parseFloat(items[index].discount_percentage) === 0) {
-                items[index].discount_percentage = product ? String(product.category_discount_percentage ?? 0) : '0';
+        if (field === 'item_id') {
+            const product = itemMap.get(String(value));
+            items[index] = enrichRowFromProduct(items[index], product, null);
+            if (product && (!items[index].discount_percentage || parseFloat(items[index].discount_percentage) === 0)) {
+                items[index].discount_percentage = String(categoryDiscount ?? 0);
             }
         }
 
-        const quantity = parseFloat(items[index].quantity) || 0;
-        const unitPrice = parseFloat(items[index].unit_price) || 0;
-        const discountPercent = parseFloat(items[index].discount_percentage) || 0;
-        const grossAmount = quantity * unitPrice;
-        const discountAmount = roundToTwo(grossAmount * discountPercent / 100);
-        items[index].discount_amount = discountAmount;
-        items[index].total = Math.max(0, roundToTwo(grossAmount - discountAmount));
+        if (field === 'unit_id') {
+            const product = itemMap.get(String(items[index].item_id));
+            items[index] = enrichRowFromProduct(items[index], product, value);
+        }
+
+        items[index] = recalcRowAmounts(items[index], categoryDiscount);
 
         const stockState = evaluateStockWarning(items[index]);
         items[index].available_stock = stockState.availableStock;
@@ -192,53 +402,151 @@ export default function Create({ customers, services, categories, companyAddress
             }
         }
 
+        if (!items[index].stock_id && items[index].item_id && items[index].unit_id) {
+            if (window.showWarning) {
+                window.showWarning('No stock record for this product and unit.');
+            }
+        }
+
         setData('product_items', items);
     };
 
     const removeProductItem = (index) => {
-        const items = data.product_items.filter((_, i) => i !== index);
-        setData('product_items', items);
+        setData(
+            'product_items',
+            data.product_items.filter((_, i) => i !== index)
+        );
     };
 
-    const subtotal = useMemo(() => {
-        const serviceTotal = (data.service_items || []).reduce((sum, item) => {
-            const lineTotal = (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0);
-            return sum + lineTotal;
-        }, 0);
-        const productTotal = data.product_items.reduce((sum, item) => sum + (parseFloat(item.total) || 0), 0);
-        return serviceTotal + productTotal;
-    }, [data.service_items, data.product_items]);
+    const taxPreview = useMemo(() => {
+        const rows = data.product_items || [];
+        let grossSubtotal = 0;
+        let totalDiscount = 0;
+        let taxableAmount = 0;
+        let exemptedAmount = 0;
+        let cgstIntra = 0;
+        let sgstIntra = 0;
+        let igstInter = 0;
 
-    const roundToTwo = (value) => Math.round((parseFloat(value) || 0) * 100) / 100;
+        rows.forEach((row) => {
+            if (!row.item_id || !parseFloat(row.quantity)) return;
 
-    const discountAmount = useMemo(() => {
-        const percent = parseFloat(data.discount_percentage) || 0;
-        return (subtotal * percent) / 100;
-    }, [subtotal, data.discount_percentage]);
+            const intra = calculateLineTax(row, 'intra');
+            const inter = calculateLineTax(row, 'inter');
 
-    const total = useMemo(() => {
-        const cgstPercentage = parseFloat(data.cgst_percentage) || 0;
-        const sgstPercentage = parseFloat(data.sgst_percentage) || 0;
-        const gstPercentage = cgstPercentage + sgstPercentage || parseFloat(data.gst_percentage) || 0;
-        const gstAmount = (subtotal * gstPercentage) / 100;
-        return subtotal + gstAmount - discountAmount;
-    }, [subtotal, data.cgst_percentage, data.sgst_percentage, data.gst_percentage, discountAmount]);
+            grossSubtotal += intra.gross;
+            totalDiscount += intra.discountAmount;
+            if (isZeroRated(row.gst_classification)) {
+                exemptedAmount += intra.exempted;
+            } else {
+                taxableAmount += intra.taxableTaxable;
+            }
 
-    const dueAmount = useMemo(() => {
+            if (supplyType === 'inter') {
+                igstInter += inter.igst;
+            } else if (supplyType === 'intra') {
+                cgstIntra += intra.cgst;
+                sgstIntra += intra.sgst;
+            } else {
+                cgstIntra += intra.cgst;
+                sgstIntra += intra.sgst;
+                igstInter += inter.igst;
+            }
+        });
+
+        grossSubtotal = roundToTwo(grossSubtotal);
+        totalDiscount = roundToTwo(totalDiscount);
+        taxableAmount = roundToTwo(taxableAmount);
+        exemptedAmount = roundToTwo(exemptedAmount);
+        cgstIntra = roundToTwo(cgstIntra);
+        sgstIntra = roundToTwo(sgstIntra);
+        igstInter = roundToTwo(igstInter);
+
+        const roundOff = parseFloat(data.round_off) || 0;
+
+        let cgst = 0;
+        let sgst = 0;
+        let igst = 0;
+        let grandIntra = 0;
+        let grandInter = 0;
+
+        if (supplyType === 'intra') {
+            cgst = cgstIntra;
+            sgst = sgstIntra;
+            grandIntra = roundToTwo(taxableAmount + exemptedAmount + cgst + sgst + roundOff);
+        } else if (supplyType === 'inter') {
+            igst = igstInter;
+            grandInter = roundToTwo(taxableAmount + exemptedAmount + igst + roundOff);
+        } else {
+            cgst = cgstIntra;
+            sgst = sgstIntra;
+            igst = igstInter;
+            grandIntra = roundToTwo(taxableAmount + exemptedAmount + cgst + sgst + roundOff);
+            grandInter = roundToTwo(taxableAmount + exemptedAmount + igst + roundOff);
+        }
+
+        const totalGst =
+            supplyType === 'inter'
+                ? roundToTwo(igst)
+                : roundToTwo(cgst + sgst);
+        const grandTotal =
+            supplyType === 'inter'
+                ? grandInter
+                : supplyType === 'intra'
+                  ? grandIntra
+                  : grandIntra;
+
         const advancePayment = parseFloat(data.advance_payment) || 0;
-        return Math.max(0, total - advancePayment);
-    }, [total, data.advance_payment]);
+        const dueAmount = Math.max(0, roundToTwo(grandTotal - advancePayment));
 
-    const formatCurrency = (value) => {
-        const amount = parseFloat(value || 0);
-        return `₹${amount.toFixed(2)}`;
+        return {
+            grossSubtotal,
+            totalDiscount,
+            taxableAmount,
+            exemptedAmount,
+            cgst,
+            sgst,
+            igst,
+            totalGst,
+            grandTotal,
+            grandIntra,
+            grandInter,
+            dueAmount,
+            supplyType,
+        };
+    }, [data.product_items, data.round_off, data.advance_payment, supplyType]);
+
+    const handlePaymentModeChange = (value) => {
+        setData((prev) => ({ ...prev, payment_mode: value, payment_method: value }));
     };
+
+    const productItemError = (index, field) => errors[`product_items.${index}.${field}`];
 
     const handleSubmit = (e) => {
         e.preventDefault();
+
         post(route('billing.store'), {
-            forceFormData: true
+            transform: (form) => ({
+                ...form,
+                product_items: (form.product_items || []).map((row) => ({
+                    category_id: row.category_id,
+                    item_id: row.item_id,
+                    stock_id: row.stock_id,
+                    unit_id: row.unit_id,
+                    quantity: row.quantity,
+                    unit_price: row.unit_price,
+                    discount_percentage: row.discount_percentage,
+                    discount_amount: row.discount_amount,
+                    hsn_code: row.hsn_code,
+                    gst_classification: row.gst_classification,
+                })),
+            }),
         });
+    };
+
+    const classificationLabel = (value) => {
+        const v = normalizeClassification(value);
+        return v.replace(/_/g, ' ');
     };
 
     return (
@@ -255,14 +563,14 @@ export default function Create({ customers, services, categories, companyAddress
                     </Link>
                     <div>
                         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Create Invoice</h1>
-                        <p className="text-gray-600 dark:text-gray-400 mt-1">Select services and products for the customer</p>
+                        <p className="text-gray-600 dark:text-gray-400 mt-1">Product sales invoice for the customer</p>
                     </div>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Customer Details</h2>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Customer &amp; Invoice</h2>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Invoice Date</label>
                                 <input
@@ -292,81 +600,6 @@ export default function Create({ customers, services, categories, companyAddress
                                 {errors.customer_id && <div className="text-red-600 text-sm mt-1">{errors.customer_id}</div>}
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Main Address</label>
-                                <textarea
-                                    value={selectedCustomerMainAddress}
-                                    readOnly
-                                    rows={3}
-                                    className="w-full border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                    placeholder="Select a customer to fetch main address"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Delivery Address</label>
-                                <textarea
-                                    value={selectedCustomerDeliveryAddress}
-                                    readOnly
-                                    rows={3}
-                                    className="w-full border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                    placeholder="Select a customer to fetch delivery address"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
-                                <input
-                                    type="text"
-                                    value={selectedCustomerEmail}
-                                    readOnly
-                                    className="w-full border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                    placeholder="Select a customer to fetch email"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">C G.S.T %</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    step="0.01"
-                                    value={data.cgst_percentage}
-                                    onChange={(e) => setData('cgst_percentage', e.target.value)}
-                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                    placeholder="0.00"
-                                />
-                                {errors.cgst_percentage && <div className="text-red-600 text-sm mt-1">{errors.cgst_percentage}</div>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">S G.S.T %</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    step="0.01"
-                                    value={data.sgst_percentage}
-                                    onChange={(e) => setData('sgst_percentage', e.target.value)}
-                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                    placeholder="0.00"
-                                />
-                                {errors.sgst_percentage && <div className="text-red-600 text-sm mt-1">{errors.sgst_percentage}</div>}
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Order / Buyer Logo (Optional Image Upload)</label>
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={(e) => setData('buyer_logo', e.target.files?.[0] || undefined)}
-                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                />
-                                {errors.buyer_logo && <div className="text-red-600 text-sm mt-1">{errors.buyer_logo}</div>}
-                                {data.buyer_logo && data.buyer_logo instanceof File && (
-                                    <img
-                                        src={URL.createObjectURL(data.buyer_logo)}
-                                        alt="Buyer logo preview"
-                                        className="h-16 mt-2 object-contain"
-                                    />
-                                )}
-                            </div>
-                            <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Company Billing Address</label>
                                 <select
                                     value={data.selected_company_address}
@@ -388,155 +621,272 @@ export default function Create({ customers, services, categories, companyAddress
                                         </option>
                                     ))}
                                 </select>
-                                {errors.selected_company_address && <div className="text-red-600 text-sm mt-1">{errors.selected_company_address}</div>}
+                                {errors.selected_company_address && (
+                                    <div className="text-red-600 text-sm mt-1">{errors.selected_company_address}</div>
+                                )}
                                 {selectedCompanyAddress && (
                                     <textarea
                                         value={selectedCompanyAddress.value}
                                         readOnly
-                                        rows={3}
-                                        className="mt-2 w-full border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                        rows={2}
+                                        className="mt-2 w-full border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md text-sm"
                                     />
                                 )}
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">GST % (auto)</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    step="0.01"
-                                    value={data.gst_percentage}
-                                    onChange={(e) => setData('gst_percentage', e.target.value)}
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Billing Address</label>
+                                <textarea
+                                    value={data.billing_address}
+                                    onChange={(e) => setData('billing_address', e.target.value)}
+                                    rows={3}
                                     className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                    placeholder="0.00"
                                 />
-                                {errors.gst_percentage && <div className="text-red-600 text-sm mt-1">{errors.gst_percentage}</div>}
+                                {errors.billing_address && <div className="text-red-600 text-sm mt-1">{errors.billing_address}</div>}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Shipping Address</label>
+                                <textarea
+                                    value={data.shipping_address}
+                                    onChange={(e) => setData('shipping_address', e.target.value)}
+                                    rows={3}
+                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                />
+                                {errors.shipping_address && <div className="text-red-600 text-sm mt-1">{errors.shipping_address}</div>}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Place of Supply</label>
+                                <input
+                                    type="text"
+                                    value={data.place_of_supply}
+                                    readOnly
+                                    className="w-full border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md mb-2"
+                                    placeholder="Select customer"
+                                />
+                                <input
+                                    type="text"
+                                    value={data.place_of_supply_code}
+                                    readOnly
+                                    className="w-full border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                    placeholder="State code"
+                                />
+                                {errors.place_of_supply_code && (
+                                    <div className="text-red-600 text-sm mt-1">{errors.place_of_supply_code}</div>
+                                )}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Terms</label>
+                                <input
+                                    type="text"
+                                    value={data.payment_terms}
+                                    onChange={(e) => setData('payment_terms', e.target.value)}
+                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                />
+                                {errors.payment_terms && <div className="text-red-600 text-sm mt-1">{errors.payment_terms}</div>}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Mode</label>
+                                <select
+                                    value={data.payment_mode}
+                                    onChange={(e) => handlePaymentModeChange(e.target.value)}
+                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                >
+                                    <option value="cash">Cash</option>
+                                    <option value="card">Card</option>
+                                    <option value="upi">UPI</option>
+                                    <option value="bank_transfer">Bank Transfer</option>
+                                    <option value="cheque">Cheque</option>
+                                    <option value="other">Other</option>
+                                </select>
+                                {errors.payment_mode && <div className="text-red-600 text-sm mt-1">{errors.payment_mode}</div>}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reference Number</label>
+                                <input
+                                    type="text"
+                                    value={data.reference_number}
+                                    onChange={(e) => setData('reference_number', e.target.value)}
+                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                />
+                                {errors.reference_number && <div className="text-red-600 text-sm mt-1">{errors.reference_number}</div>}
+                            </div>
+                            <div className="md:col-span-2 lg:col-span-3">
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Delivery Details</label>
+                                <textarea
+                                    value={data.delivery_details}
+                                    onChange={(e) => setData('delivery_details', e.target.value)}
+                                    rows={2}
+                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                />
+                                {errors.delivery_details && <div className="text-red-600 text-sm mt-1">{errors.delivery_details}</div>}
                             </div>
                         </div>
                     </div>
 
                     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                        <div className="mb-4">
-                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Product Items</h2>
-                        </div>
+                        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Product Items</h2>
+
+                        {errors.product_items && typeof errors.product_items === 'string' && (
+                            <div className="text-red-600 text-sm mb-3">{errors.product_items}</div>
+                        )}
 
                         {data.product_items.length === 0 ? (
                             <p className="text-sm text-gray-500">No products added.</p>
                         ) : (
-                            <div className="space-y-3">
-                                {data.product_items.map((item, index) => (
-                                    <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                                        <div className="md:col-span-3">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Category</label>
-                                            <select
-                                                value={item.category_id}
-                                                onChange={(e) => updateProductItem(index, 'category_id', e.target.value)}
-                                                className="mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                            >
-                                                <option value="">Select category</option>
-                                                {categories.map((category) => (
-                                                    <option key={category.id} value={category.id}>
-                                                        {category.name} ({parseFloat(category.discount_percentage || 0).toFixed(2)}%)
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div className="md:col-span-3">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Product</label>
-                                            {(() => {
-                                                const categoryProducts = getCategoryProducts(item.category_id);
-                                                const currentStock = item.stock_id ? productMap.get(String(item.stock_id)) : null;
-                                                const hasCurrentStockOption = categoryProducts.some((product) => String(product.stock_id) === String(item.stock_id));
+                            <div className="overflow-x-auto -mx-2">
+                                <table className="min-w-full text-sm">
+                                    <thead>
+                                        <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+                                            <th className="px-2 py-2">Category</th>
+                                            <th className="px-2 py-2">Product</th>
+                                            <th className="px-2 py-2">Unit</th>
+                                            <th className="px-2 py-2">HSN</th>
+                                            <th className="px-2 py-2">GST Class</th>
+                                            <th className="px-2 py-2">Qty</th>
+                                            <th className="px-2 py-2">Rate</th>
+                                            <th className="px-2 py-2">Disc %</th>
+                                            <th className="px-2 py-2">Line</th>
+                                            <th className="px-2 py-2" />
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                                        {data.product_items.map((item, index) => {
+                                            const products = getCategoryProducts(item.category_id);
+                                            const product = itemMap.get(String(item.item_id));
+                                            const allowedUnits =
+                                                product?.units?.length > 0
+                                                    ? product.units
+                                                    : item.unit_id
+                                                      ? [unitMap.get(String(item.unit_id))].filter(Boolean)
+                                                      : [];
 
-                                                return (
-                                            <select
-                                                value={item.stock_id}
-                                                onChange={(e) => updateProductItem(index, 'stock_id', e.target.value)}
-                                                className="mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                                disabled={!item.category_id}
-                                            >
-                                                <option value="">Select product</option>
-                                                {categoryProducts.map((product) => (
-                                                    <option key={product.id} value={product.stock_id}>
-                                                        {product.name} ({product.unit_type})
-                                                    </option>
-                                                ))}
-                                                {item.stock_id && currentStock && !hasCurrentStockOption && (
-                                                    <option value={item.stock_id}>
-                                                        {currentStock.product_name} ({currentStock.product_unit_type})
-                                                    </option>
-                                                )}
-                                            </select>
-                                                );
-                                            })()}
-                                            {!item.category_id && <p className="mt-1 text-xs text-gray-500">Choose a category first.</p>}
-                                            {item.stock_id && (
-                                                <p className="mt-1 text-xs text-gray-500">HSN: {item.hsn_code || 'N/A'}</p>
-                                            )}
-                                        </div>
-                                        <div className="md:col-span-1">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Qty</label>
-                                            <input
-                                                type="number"
-                                                min="0.01"
-                                                step="0.01"
-                                                value={item.quantity}
-                                                onChange={(e) => updateProductItem(index, 'quantity', e.target.value)}
-                                                className="mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                            />
-                                            {item.stock_id && (
-                                                <p className="mt-1 text-xs text-gray-500">Available: {parseFloat(item.available_stock || 0).toFixed(2)}</p>
-                                            )}
-                                            {item.stock_warning && (
-                                                <p className="mt-1 text-xs text-red-600 dark:text-red-400">This product has insufficient stock</p>
-                                            )}
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Unit Price</label>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                step="0.01"
-                                                value={item.unit_price}
-                                                onChange={(e) => updateProductItem(index, 'unit_price', e.target.value)}
-                                                className="mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                            />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Discount %</label>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                max="100"
-                                                step="0.01"
-                                                value={item.discount_percentage}
-                                                onChange={(e) => updateProductItem(index, 'discount_percentage', e.target.value)}
-                                                className="mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                            />
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Discount</label>
-                                            <div className="mt-1 text-sm text-gray-900 dark:text-gray-100">
-                                                - {formatCurrency(item.discount_amount)}
-                                            </div>
-                                        </div>
-                                        <div className="md:col-span-1">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Total</label>
-                                            <div className="mt-1 text-sm text-gray-900 dark:text-gray-100">
-                                                {formatCurrency(item.total)}
-                                            </div>
-                                        </div>
-                                        <div className="md:col-span-1">
-                                            <button
-                                                type="button"
-                                                onClick={() => removeProductItem(index)}
-                                                className="mt-1 p-2 text-red-600 hover:text-red-700"
-                                            >
-                                                <TrashIcon className="w-5 h-5" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
+                                            return (
+                                                <tr key={index} className="align-top">
+                                                    <td className="px-2 py-2 min-w-[10rem]">
+                                                        <select
+                                                            value={item.category_id}
+                                                            onChange={(e) => updateProductItem(index, 'category_id', e.target.value)}
+                                                            className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                                        >
+                                                            <option value="">Category</option>
+                                                            {(categories || []).map((category) => (
+                                                                <option key={category.id} value={category.id}>
+                                                                    {category.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                        {productItemError(index, 'category_id') && (
+                                                            <p className="text-red-600 text-xs mt-1">{productItemError(index, 'category_id')}</p>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-2 py-2 min-w-[12rem]">
+                                                        <select
+                                                            value={item.item_id}
+                                                            onChange={(e) => updateProductItem(index, 'item_id', e.target.value)}
+                                                            disabled={!item.category_id}
+                                                            className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                                        >
+                                                            <option value="">Product</option>
+                                                            {products.map((p) => (
+                                                                <option key={p.id} value={p.id}>
+                                                                    {p.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                        {productItemError(index, 'stock_id') && (
+                                                            <p className="text-red-600 text-xs mt-1">{productItemError(index, 'stock_id')}</p>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-2 py-2 min-w-[8rem]">
+                                                        <select
+                                                            value={item.unit_id}
+                                                            onChange={(e) => updateProductItem(index, 'unit_id', e.target.value)}
+                                                            disabled={!item.item_id}
+                                                            className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                                        >
+                                                            <option value="">Unit</option>
+                                                            {allowedUnits.map((u) => (
+                                                                <option key={u.id} value={u.id}>
+                                                                    {u.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                        {item.stock_id && (
+                                                            <p className="text-xs text-gray-500 mt-1">
+                                                                Avail: {parseFloat(item.available_stock || 0).toLocaleString('en-IN')}
+                                                            </p>
+                                                        )}
+                                                        {item.stock_warning && (
+                                                            <p className="text-xs text-red-600 dark:text-red-400 mt-1">Low stock</p>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-2 py-2">
+                                                        <input
+                                                            type="text"
+                                                            value={item.hsn_code || ''}
+                                                            readOnly
+                                                            className="w-24 border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md text-xs"
+                                                        />
+                                                    </td>
+                                                    <td className="px-2 py-2 min-w-[7rem]">
+                                                        <input
+                                                            type="text"
+                                                            value={classificationLabel(item.gst_classification)}
+                                                            readOnly
+                                                            title="Tax class from product master"
+                                                            className="w-full border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 rounded-md text-xs capitalize"
+                                                        />
+                                                    </td>
+                                                    <td className="px-2 py-2">
+                                                        <input
+                                                            type="number"
+                                                            min="0.01"
+                                                            step="0.01"
+                                                            value={item.quantity}
+                                                            onChange={(e) => updateProductItem(index, 'quantity', e.target.value)}
+                                                            className="w-20 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                                        />
+                                                        {productItemError(index, 'quantity') && (
+                                                            <p className="text-red-600 text-xs mt-1">{productItemError(index, 'quantity')}</p>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-2 py-2">
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            step="0.01"
+                                                            value={item.unit_price}
+                                                            onChange={(e) => updateProductItem(index, 'unit_price', e.target.value)}
+                                                            className="w-24 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                                        />
+                                                    </td>
+                                                    <td className="px-2 py-2">
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            max="100"
+                                                            step="0.01"
+                                                            value={item.discount_percentage}
+                                                            onChange={(e) => updateProductItem(index, 'discount_percentage', e.target.value)}
+                                                            className="w-20 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                                        />
+                                                    </td>
+                                                    <td className="px-2 py-2 whitespace-nowrap text-gray-900 dark:text-gray-100">
+                                                        {formatCurrency(item.line_total)}
+                                                    </td>
+                                                    <td className="px-2 py-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeProductItem(index)}
+                                                            className="p-1 text-red-600 hover:text-red-700"
+                                                        >
+                                                            <TrashIcon className="w-5 h-5" />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
                             </div>
                         )}
 
@@ -553,20 +903,19 @@ export default function Create({ customers, services, categories, companyAddress
                     </div>
 
                     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Invoice Summary</h2>
+                        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Summary (preview)</h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Discount (%)</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Round Off</label>
                                 <input
                                     type="number"
-                                    min="0"
-                                    max="100"
                                     step="0.01"
-                                    value={data.discount_percentage}
-                                    onChange={(e) => setData('discount_percentage', e.target.value)}
+                                    value={data.round_off}
+                                    onChange={(e) => setData('round_off', e.target.value)}
                                     className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
                                     placeholder="0.00"
                                 />
+                                {errors.round_off && <div className="text-red-600 text-sm mt-1">{errors.round_off}</div>}
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notes</label>
@@ -575,79 +924,96 @@ export default function Create({ customers, services, categories, companyAddress
                                     value={data.notes}
                                     onChange={(e) => setData('notes', e.target.value)}
                                     className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                    placeholder="Additional notes..."
                                 />
+                                {errors.notes && <div className="text-red-600 text-sm mt-1">{errors.notes}</div>}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Advance Payment</label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={data.advance_payment}
+                                    onChange={(e) => setData('advance_payment', e.target.value)}
+                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                />
+                                {errors.advance_payment && <div className="text-red-600 text-sm mt-1">{errors.advance_payment}</div>}
                             </div>
                         </div>
 
-                        <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mb-4">
-                            <h3 className="text-md font-semibold text-gray-900 dark:text-white mb-3">Payment Details</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                        Advance Payment (Optional)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        max={total}
-                                        step="0.01"
-                                        value={data.advance_payment}
-                                        onChange={(e) => setData('advance_payment', e.target.value)}
-                                        className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                        placeholder="0.00"
-                                    />
-                                    {errors.advance_payment && <div className="text-red-600 text-sm mt-1">{errors.advance_payment}</div>}
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Method</label>
-                                    <select
-                                        value={data.payment_method}
-                                        onChange={(e) => setData('payment_method', e.target.value)}
-                                        className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                    >
-                                        <option value="cash">Cash</option>
-                                        <option value="card">Card</option>
-                                        <option value="upi">UPI</option>
-                                        <option value="bank_transfer">Bank Transfer</option>
-                                        <option value="cheque">Cheque</option>
-                                        <option value="other">Other</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
+                        {taxPreview.supplyType === 'unknown' && (
+                            <p className="text-xs text-amber-700 dark:text-amber-300 mb-3">
+                                Place of supply or company state is incomplete — CGST/SGST (intra) and IGST (inter) below are estimates;
+                                only one will apply on the final invoice.
+                            </p>
+                        )}
 
-                        <div className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+                        <div className="space-y-2 text-sm text-gray-700 dark:text-gray-300 border-t border-gray-200 dark:border-gray-700 pt-4">
                             <div className="flex justify-between">
-                                <span>Subtotal</span>
-                                <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(subtotal)}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span>GST ({parseFloat(data.gst_percentage || 0).toFixed(2)}%)</span>
-                                <span className="font-medium text-gray-900 dark:text-white">{formatCurrency((subtotal * (parseFloat(data.gst_percentage || 0) || 0)) / 100)}</span>
+                                <span>Gross</span>
+                                <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.grossSubtotal)}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span>Discount ({parseFloat(data.discount_percentage || 0).toFixed(2)}%)</span>
-                                <span className="font-medium text-gray-900 dark:text-white">-{formatCurrency(discountAmount)}</span>
+                                <span>Discount</span>
+                                <span className="font-medium text-gray-900 dark:text-white">
+                                    -{formatCurrency(taxPreview.totalDiscount)}
+                                </span>
                             </div>
-                            <div className="flex justify-between text-base font-semibold border-t border-gray-200 dark:border-gray-700 pt-2">
-                                <span>Total Amount</span>
-                                <span className="text-gray-900 dark:text-white">{formatCurrency(total)}</span>
+                            <div className="flex justify-between">
+                                <span>Taxable</span>
+                                <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.taxableAmount)}</span>
                             </div>
-                            {data.advance_payment && parseFloat(data.advance_payment) > 0 && (
+                            <div className="flex justify-between">
+                                <span>Exempted</span>
+                                <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.exemptedAmount)}</span>
+                            </div>
+                            {(taxPreview.supplyType === 'intra' || taxPreview.supplyType === 'unknown') && (
                                 <>
-                                    <div className="flex justify-between text-green-600 dark:text-green-400">
-                                        <span>Advance Paid</span>
-                                        <span className="font-medium">-{formatCurrency(data.advance_payment)}</span>
+                                    <div className="flex justify-between">
+                                        <span>CGST{taxPreview.supplyType === 'unknown' ? ' (est.)' : ''}</span>
+                                        <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.cgst)}</span>
                                     </div>
-                                    <div className="flex justify-between text-base font-semibold text-orange-600 dark:text-orange-400 border-t border-gray-200 dark:border-gray-700 pt-2">
-                                        <span>Due Amount</span>
-                                        <span>{formatCurrency(dueAmount)}</span>
+                                    <div className="flex justify-between">
+                                        <span>SGST{taxPreview.supplyType === 'unknown' ? ' (est.)' : ''}</span>
+                                        <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.sgst)}</span>
                                     </div>
                                 </>
                             )}
-                            {errors.items && <div className="text-red-600 text-sm">{errors.items}</div>}
+                            {(taxPreview.supplyType === 'inter' || taxPreview.supplyType === 'unknown') && (
+                                <div className="flex justify-between">
+                                    <span>IGST{taxPreview.supplyType === 'unknown' ? ' (est.)' : ''}</span>
+                                    <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.igst)}</span>
+                                </div>
+                            )}
+                            <div className="flex justify-between">
+                                <span>Total GST</span>
+                                <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(taxPreview.totalGst)}</span>
+                            </div>
+                            <div className="flex justify-between text-base font-semibold border-t border-gray-200 dark:border-gray-700 pt-2">
+                                <span>Grand Total</span>
+                                <span className="text-gray-900 dark:text-white">{formatCurrency(taxPreview.grandTotal)}</span>
+                            </div>
+                            {taxPreview.supplyType === 'unknown' && (
+                                <div className="flex justify-between text-sm text-gray-500">
+                                    <span>Grand Total (inter est.)</span>
+                                    <span>{formatCurrency(taxPreview.grandInter)}</span>
+                                </div>
+                            )}
+                            {parseFloat(data.advance_payment) > 0 && (
+                                <>
+                                    <div className="flex justify-between text-green-600 dark:text-green-400">
+                                        <span>Advance</span>
+                                        <span>-{formatCurrency(data.advance_payment)}</span>
+                                    </div>
+                                    <div className="flex justify-between font-semibold text-orange-600 dark:text-orange-400">
+                                        <span>Due</span>
+                                        <span>{formatCurrency(taxPreview.dueAmount)}</span>
+                                    </div>
+                                </>
+                            )}
+                            {errors.error && <div className="text-red-600 text-sm">{errors.error}</div>}
                             {errors.stock && <div className="text-red-600 text-sm">{errors.stock}</div>}
+                            {errors.gst && <div className="text-red-600 text-sm">{errors.gst}</div>}
                         </div>
                     </div>
 
@@ -661,7 +1027,7 @@ export default function Create({ customers, services, categories, companyAddress
                         <button
                             type="submit"
                             disabled={processing}
-                            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 disabled:opacity-50"
+                            className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {processing ? 'Saving...' : 'Create Invoice'}
                         </button>

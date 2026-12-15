@@ -12,16 +12,24 @@ use Illuminate\Validation\ValidationException;
 use App\Models\PurchaseBill;
 use App\Models\Vendor;
 use App\Models\Customer;
-use App\Models\Stock;
-use App\Models\StockMovement;
 use App\Models\Item;
 use App\Models\PurchaseBillItem;
+use App\Models\Unit;
+use App\Services\GstCalculationService;
+use App\Services\InventoryService;
 use App\Exports\PurchaseBillsExport;
+use InvalidArgumentException;
 use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class PurchaseBillController extends Controller
 {
+    public function __construct(
+        protected GstCalculationService $gstCalculationService,
+        protected InventoryService $inventoryService,
+    ) {
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -112,11 +120,11 @@ class PurchaseBillController extends Controller
      */
     public function create()
     {
-        $vendors = Vendor::select('id', 'name', 'address')->orderBy('name')->get();
+        $vendors = Vendor::select('id', 'name', 'address', 'gst_number', 'state', 'state_code')->orderBy('name')->get();
         $customers = Customer::select('id', 'name', 'address')->orderBy('name')->get();
         $items = Item::active()
             ->with('category:id,name')
-            ->get(['id', 'item_code', 'name', 'category_id', 'hsn_code', 'unit_type', 'default_unit_price', 'default_discount_percentage', 'gst_percentage']);
+            ->get(['id', 'item_code', 'name', 'category_id', 'hsn_code', 'unit_type', 'primary_unit_id', 'default_unit_price', 'default_discount_percentage', 'gst_percentage']);
 
         return Inertia::render('PurchaseBills/CreateNew', [
             'vendors' => $vendors,
@@ -137,95 +145,26 @@ class PurchaseBillController extends Controller
             $request->merge($requestData);
         }
         
-        $validated = $request->validate([
-            'po_date' => 'required|date',
-            'inv_cha_no' => 'nullable|string|max:100',
-            'vendor_id' => 'required|exists:vendors,id',
-            'vendor_address' => 'required|string|max:500',
-            'deliver_address' => 'required|string|max:500',
-            'expected_delivery' => 'nullable|date',
-            'items' => 'required',
-            'subtotal' => 'required|numeric|min:0',
-            'delivery_charges' => 'nullable|numeric|min:0',
-            'gst_type' => 'required|in:intra,inter',
-            'cgst_percentage' => 'nullable|numeric|min:0|max:100',
-            'sgst_percentage' => 'nullable|numeric|min:0|max:100',
-            'igst_percentage' => 'nullable|numeric|min:0|max:100',
-            'cgst_amount' => 'nullable|numeric|min:0',
-            'sgst_amount' => 'nullable|numeric|min:0',
-            'igst_amount' => 'nullable|numeric|min:0',
-            'tcs_percentage' => 'nullable|numeric|min:0|max:100',
-            'tcs_amount' => 'nullable|numeric|min:0',
-            'round_off' => 'nullable|numeric',
-            'gross_amount' => 'nullable|numeric|min:0',
-            'discount' => 'nullable|numeric|min:0',
-            'total' => 'required|numeric|min:0',
-            'net_amount' => 'nullable|numeric|min:0',
-            'terms' => 'nullable|string|max:1000',
-            'notes' => 'nullable|string|max:1000',
-            'reference' => 'nullable|string|max:255',
-            'attachments.*' => 'nullable|file|max:10240'
-        ]);
+        $validated = $request->validate($this->purchaseBillValidationRules());
 
-        $gstData = $this->validatePurchaseBillGst($validated);
+        $items = is_array($validated['items'])
+            ? $validated['items']
+            : json_decode($validated['items'], true);
 
-        // Ensure items is converted to proper format
-        if (is_array($validated['items'])) {
-            $items = $validated['items'];
-        } else {
-            $items = json_decode($validated['items'], true);
+        $vendor = Vendor::findOrFail($validated['vendor_id']);
+        $this->validateSupplierInvoiceUnique(
+            (int) $validated['vendor_id'],
+            $validated['supplier_invoice_number'] ?? null
+        );
+
+        try {
+            $computed = $this->buildPurchaseComputation($validated, $items, $vendor);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['gst_rule' => $e->getMessage()]);
         }
 
-        $this->validatePurchaseBillItemsHsn($items);
-        $this->syncItemMasterHsnCodes($items);
-
-        // Recalculate item-level values for security and consistency
-        $grossAmount = 0;
-        foreach ($items as &$item) {
-            $quantity = (float) ($item['quantity'] ?? 0);
-            $rate = (float) ($item['unit_price'] ?? 0);
-            $itemDiscountPercent = (float) ($item['discount_percentage'] ?? 0);
-            $item['discount_percentage'] = $itemDiscountPercent;
-
-            $netRate = $rate - ($rate * $itemDiscountPercent / 100);
-            $netRate = round($netRate, 2);
-            $itemAmount = round($netRate * $quantity, 2);
-
-            $item['net_rate'] = $netRate;
-            $item['amount'] = $itemAmount;
-            $grossAmount += $itemAmount;
-        }
-        unset($item);
-
-        $deliveryCharges = (float) ($validated['delivery_charges'] ?? 0);
-        $gstType = $gstData['gst_type'];
-        $cgstPercentage = $gstData['cgst_percentage'];
-        $sgstPercentage = $gstData['sgst_percentage'];
-        $igstPercentage = $gstData['igst_percentage'];
-        $tcsPercentage = (float) ($validated['tcs_percentage'] ?? 0);
-        $roundOff = (float) ($validated['round_off'] ?? 0);
-        $discountAmount = (float) ($validated['discount'] ?? 0);
-
-        $baseInvoiceAmount = $grossAmount + $deliveryCharges;
-        $cgstAmount = 0;
-        $sgstAmount = 0;
-        $igstAmount = 0;
-
-        if ($gstType === 'intra') {
-            $cgstAmount = round($baseInvoiceAmount * ($cgstPercentage / 100), 2);
-            $sgstAmount = round($baseInvoiceAmount * ($sgstPercentage / 100), 2);
-        } else {
-            $igstAmount = round($baseInvoiceAmount * ($igstPercentage / 100), 2);
-        }
-
-        $gstTotal = $cgstAmount + $sgstAmount + $igstAmount;
-        $tcsAmount = round(($baseInvoiceAmount + $gstTotal) * ($tcsPercentage / 100), 2);
-
-        $netAmount = $baseInvoiceAmount + $gstTotal + $tcsAmount + $roundOff - $discountAmount;
-        $netAmount = round(max(0, $netAmount), 2);
-
-        $taxField = $gstTotal;
-        $computedTotal = $netAmount;
+        $items = $computed['items'];
+        $billPayload = $computed['payload'];
 
         DB::beginTransaction();
         
@@ -234,55 +173,24 @@ class PurchaseBillController extends Controller
             $lastPO = PurchaseBill::latest('id')->first();
             $poNumber = 'PO-' . str_pad(($lastPO ? $lastPO->id + 1 : 1), 6, '0', STR_PAD_LEFT);
             
-            // Create purchase bill
-            $purchaseBill = PurchaseBill::create([
+            $status = $validated['status'] ?? 'draft';
+
+            $purchaseBill = PurchaseBill::create(array_merge($billPayload, [
                 'po_number' => $poNumber,
-                'inv_cha_no' => $validated['inv_cha_no'] ?? null,
                 'po_date' => $validated['po_date'],
                 'vendor_id' => $validated['vendor_id'],
                 'vendor_address' => $validated['vendor_address'],
                 'deliver_address' => $validated['deliver_address'],
-                'expected_delivery' => $validated['expected_delivery'],
+                'expected_delivery' => $validated['expected_delivery'] ?? null,
                 'items' => $items,
-                'subtotal' => $grossAmount,
-                'delivery_charges' => $deliveryCharges,
-                'gst_type' => $gstType,
-                'cgst_percentage' => $cgstPercentage,
-                'sgst_percentage' => $sgstPercentage,
-                'igst_percentage' => $igstPercentage,
-                'cgst_amount' => $cgstAmount,
-                'sgst_amount' => $sgstAmount,
-                'igst_amount' => $igstAmount,
-                'tax' => $taxField,
-                'tcs_percentage' => $tcsPercentage,
-                'tcs_amount' => $tcsAmount,
-                'round_off' => $roundOff,
-                'gross_amount' => $baseInvoiceAmount,
-                'discount' => $discountAmount,
-                'total' => $computedTotal,
-                'net_amount' => $netAmount,
-                'terms' => $validated['terms'],
-                'notes' => $validated['notes'],
-                'reference' => $validated['reference'],
-                'status' => 'draft',
-                'created_by' => Auth::id()
-            ]);
+                'terms' => $validated['terms'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'reference' => $validated['reference'] ?? null,
+                'status' => $status,
+                'created_by' => Auth::id(),
+            ]));
 
-            // Create PurchaseBillItem records for each item
-            foreach ($items as $item) {
-                if (!empty($item['item_id'])) {
-                    PurchaseBillItem::create([
-                        'purchase_bill_id' => $purchaseBill->id,
-                        'item_id' => $item['item_id'],
-                        'hsn_code' => $item['hsn_code'] ?? null,
-                        'quantity' => $item['quantity'] ?? 0,
-                        'unit_price' => $item['unit_price'] ?? 0,
-                        'discount_percentage' => $item['discount_percentage'] ?? 0,
-                        'total' => $item['amount'] ?? 0,
-                        'gst_percentage' => $item['gst_percentage'] ?? 0
-                    ]);
-                }
-            }
+            $this->persistPurchaseBillItems($purchaseBill, $computed['line_records']);
 
             // Handle file attachments
             if ($request->hasFile('attachments')) {
@@ -302,8 +210,7 @@ class PurchaseBillController extends Controller
                 $purchaseBill->update(['attachments' => $attachments]);
             }
 
-            // Update stock for each item
-            $this->updateStockFromPurchaseBill($purchaseBill, $items);
+            $this->syncPurchaseInventory($purchaseBill, $computed['inventory_lines'], null, $status);
 
             DB::commit();
 
@@ -312,13 +219,17 @@ class PurchaseBillController extends Controller
 
         } catch (\Exception $e) {
             DB::rollback();
-            
+
             Log::error('Failed to create purchase bill:', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
-            
-            return back()->withErrors(['error' => 'Failed to create purchase bill. Please try again.']);
+
+            if ($e instanceof ValidationException) {
+                throw $e;
+            }
+
+            return back()->withErrors(['error' => 'Failed to create purchase bill: '.$e->getMessage()]);
         }
     }
 
@@ -359,129 +270,55 @@ class PurchaseBillController extends Controller
     {
         $purchaseBill = PurchaseBill::findOrFail($id);
 
-        $validated = $request->validate([
-            'po_date' => 'required|date',
-            'inv_cha_no' => 'nullable|string|max:100',
-            'vendor_id' => 'required|exists:vendors,id',
-            'vendor_address' => 'required|string|max:500',
-            'deliver_address' => 'required|string|max:500',
-            'expected_delivery' => 'nullable|date',
-            'items' => 'required', // Accept both string and array
-            'subtotal' => 'required|numeric|min:0',
-            'delivery_charges' => 'nullable|numeric|min:0',
-            'gst_type' => 'required|in:intra,inter',
-            'cgst_percentage' => 'nullable|numeric|min:0|max:100',
-            'sgst_percentage' => 'nullable|numeric|min:0|max:100',
-            'igst_percentage' => 'nullable|numeric|min:0|max:100',
-            'cgst_amount' => 'nullable|numeric|min:0',
-            'sgst_amount' => 'nullable|numeric|min:0',
-            'igst_amount' => 'nullable|numeric|min:0',
-            'tcs_percentage' => 'nullable|numeric|min:0|max:100',
-            'tcs_amount' => 'nullable|numeric|min:0',
-            'round_off' => 'nullable|numeric',
-            'gross_amount' => 'nullable|numeric|min:0',
-            'discount' => 'nullable|numeric|min:0',
-            'total' => 'required|numeric|min:0',
-            'net_amount' => 'nullable|numeric|min:0',
-            'terms' => 'nullable|string|max:1000',
-            'notes' => 'nullable|string|max:1000',
-            'reference' => 'nullable|string|max:255',
-            'attachments.*' => 'nullable|file|max:10240',
-            'status' => 'nullable|in:draft,sent,received,completed,cancelled'
-        ]);
+        $validated = $request->validate($this->purchaseBillValidationRules(true));
 
-        $gstData = $this->validatePurchaseBillGst($validated);
+        $items = is_array($validated['items'])
+            ? $validated['items']
+            : json_decode($validated['items'], true);
 
-        // Ensure items is converted to proper format
-        if (is_array($validated['items'])) {
-            $items = $validated['items'];
-        } else {
-            $items = json_decode($validated['items'], true);
+        $vendor = Vendor::findOrFail($validated['vendor_id']);
+        $this->validateSupplierInvoiceUnique(
+            (int) $validated['vendor_id'],
+            $validated['supplier_invoice_number'] ?? null,
+            $purchaseBill->id
+        );
+
+        try {
+            $computed = $this->buildPurchaseComputation($validated, $items, $vendor);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['gst_rule' => $e->getMessage()]);
         }
 
-        $this->validatePurchaseBillItemsHsn($items);
-        $this->syncItemMasterHsnCodes($items);
+        $items = $computed['items'];
+        $billPayload = $computed['payload'];
+        $oldStatus = $purchaseBill->status;
+        $newStatus = $validated['status'] ?? $oldStatus;
 
-        // Recalculate item-level values for security and consistency
-        $grossAmount = 0;
-        foreach ($items as &$item) {
-            $quantity = (float) ($item['quantity'] ?? 0);
-            $rate = (float) ($item['unit_price'] ?? 0);
-            $itemDiscountPercent = (float) ($item['discount_percentage'] ?? 0);
-            $item['discount_percentage'] = $itemDiscountPercent;
-
-            $netRate = $rate - ($rate * $itemDiscountPercent / 100);
-            $netRate = round($netRate, 2);
-            $itemAmount = round($netRate * $quantity, 2);
-
-            $item['net_rate'] = $netRate;
-            $item['amount'] = $itemAmount;
-            $grossAmount += $itemAmount;
+        if ($newStatus === 'cancelled' && $oldStatus !== 'cancelled') {
+            $billPayload['cancelled_at'] = now();
+        } elseif ($newStatus !== 'cancelled') {
+            $billPayload['cancelled_at'] = null;
         }
-        unset($item);
-
-        $deliveryCharges = (float) ($validated['delivery_charges'] ?? 0);
-        $gstType = $gstData['gst_type'];
-        $cgstPercentage = $gstData['cgst_percentage'];
-        $sgstPercentage = $gstData['sgst_percentage'];
-        $igstPercentage = $gstData['igst_percentage'];
-        $tcsPercentage = (float) ($validated['tcs_percentage'] ?? 0);
-        $roundOff = (float) ($validated['round_off'] ?? 0);
-        $discountAmount = (float) ($validated['discount'] ?? 0);
-
-        $baseInvoiceAmount = $grossAmount + $deliveryCharges;
-        $cgstAmount = 0;
-        $sgstAmount = 0;
-        $igstAmount = 0;
-
-        if ($gstType === 'intra') {
-            $cgstAmount = round($baseInvoiceAmount * ($cgstPercentage / 100), 2);
-            $sgstAmount = round($baseInvoiceAmount * ($sgstPercentage / 100), 2);
-        } else {
-            $igstAmount = round($baseInvoiceAmount * ($igstPercentage / 100), 2);
-        }
-
-        $gstTotal = $cgstAmount + $sgstAmount + $igstAmount;
-        $tcsAmount = round(($baseInvoiceAmount + $gstTotal) * ($tcsPercentage / 100), 2);
-
-        $netAmount = round(max(0, $baseInvoiceAmount + $gstTotal + $tcsAmount + $roundOff - $discountAmount), 2);
-        $taxField = $gstTotal;
 
         DB::beginTransaction();
 
         try {
-            // Update purchase bill
-            $purchaseBill->update([
+            $purchaseBill->update(array_merge($billPayload, [
                 'po_date' => $validated['po_date'],
-                'inv_cha_no' => $validated['inv_cha_no'] ?? null,
                 'vendor_id' => $validated['vendor_id'],
                 'vendor_address' => $validated['vendor_address'],
                 'deliver_address' => $validated['deliver_address'],
                 'expected_delivery' => $validated['expected_delivery'],
                 'items' => $items,
-                'subtotal' => $grossAmount,
-                'delivery_charges' => $deliveryCharges,
-                'gst_type' => $gstType,
-                'cgst_percentage' => $cgstPercentage,
-                'sgst_percentage' => $sgstPercentage,
-                'igst_percentage' => $igstPercentage,
-                'cgst_amount' => $cgstAmount,
-                'sgst_amount' => $sgstAmount,
-                'igst_amount' => $igstAmount,
-                'tax' => $taxField,
-                'tcs_percentage' => $tcsPercentage,
-                'tcs_amount' => $tcsAmount,
-                'round_off' => $roundOff,
-                'gross_amount' => $baseInvoiceAmount,
-                'discount' => $discountAmount,
-                'total' => $netAmount,
-                'net_amount' => $netAmount,
                 'terms' => $validated['terms'],
                 'notes' => $validated['notes'],
                 'reference' => $validated['reference'],
-                'status' => $validated['status'] ?? $purchaseBill->status,
-                'updated_by' => Auth::id()
-            ]);
+                'status' => $newStatus,
+                'updated_by' => Auth::id(),
+            ]));
+
+            $purchaseBill->purchaseBillItems()->delete();
+            $this->persistPurchaseBillItems($purchaseBill, $computed['line_records']);
 
             // Handle new file attachments
             if ($request->hasFile('attachments')) {
@@ -505,6 +342,8 @@ class PurchaseBillController extends Controller
                 $purchaseBill->update(['attachments' => $allAttachments]);
             }
 
+            $this->syncPurchaseInventory($purchaseBill, $computed['inventory_lines'], $oldStatus, $newStatus);
+
             DB::commit();
 
             return redirect()->route('purchase-bills.index')
@@ -512,7 +351,12 @@ class PurchaseBillController extends Controller
 
         } catch (\Exception $e) {
             DB::rollback();
-            return back()->withErrors(['error' => 'Failed to update purchase bill: ' . $e->getMessage()]);
+
+            if ($e instanceof ValidationException) {
+                throw $e;
+            }
+
+            return back()->withErrors(['error' => 'Failed to update purchase bill: '.$e->getMessage()]);
         }
     }
 
@@ -523,7 +367,9 @@ class PurchaseBillController extends Controller
     {
         try {
             $purchaseBill = PurchaseBill::findOrFail($id);
-            
+
+            $this->inventoryService->reverseReferenceMovements('purchase_bill', (int) $purchaseBill->id, 'purchase bill deleted');
+
             // Delete associated files
             if ($purchaseBill->attachments) {
                 foreach ($purchaseBill->attachments as $attachment) {
@@ -546,6 +392,56 @@ class PurchaseBillController extends Controller
     /**
      * Validate purchase bill GST structure.
      */
+    private function purchaseBillValidationRules(bool $includeStatus = false): array
+    {
+        $rules = [
+            'po_date' => 'required|date',
+            'inv_cha_no' => 'nullable|string|max:100',
+            'supplier_invoice_number' => 'nullable|string|max:100',
+            'supplier_invoice_date' => 'nullable|date',
+            'vendor_id' => 'required|exists:vendors,id',
+            'vendor_address' => 'required|string|max:500',
+            'vendor_gstin' => 'nullable|string|max:20',
+            'vendor_state' => 'nullable|string|max:100',
+            'vendor_state_code' => 'nullable|string|max:4',
+            'place_of_supply' => 'nullable|string|max:100',
+            'place_of_supply_code' => 'nullable|string|max:4',
+            'deliver_address' => 'required|string|max:500',
+            'expected_delivery' => 'nullable|date',
+            'items' => 'required',
+            'subtotal' => 'required|numeric|min:0',
+            'delivery_charges' => 'nullable|numeric|min:0',
+            'gst_type' => 'nullable|in:intra,inter',
+            'cgst_percentage' => 'nullable|numeric|min:0|max:100',
+            'sgst_percentage' => 'nullable|numeric|min:0|max:100',
+            'igst_percentage' => 'nullable|numeric|min:0|max:100',
+            'cgst_amount' => 'nullable|numeric|min:0',
+            'sgst_amount' => 'nullable|numeric|min:0',
+            'igst_amount' => 'nullable|numeric|min:0',
+            'itc_eligible' => 'nullable|boolean',
+            'is_gst_document' => 'nullable|boolean',
+            'tcs_percentage' => 'nullable|numeric|min:0|max:100',
+            'tcs_amount' => 'nullable|numeric|min:0',
+            'round_off' => 'nullable|numeric',
+            'gross_amount' => 'nullable|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'total' => 'required|numeric|min:0',
+            'net_amount' => 'nullable|numeric|min:0',
+            'terms' => 'nullable|string|max:1000',
+            'notes' => 'nullable|string|max:1000',
+            'reference' => 'nullable|string|max:255',
+            'attachments.*' => 'nullable|file|max:10240',
+        ];
+
+        if ($includeStatus) {
+            $rules['status'] = 'nullable|in:draft,sent,received,completed,cancelled';
+        } else {
+            $rules['status'] = 'nullable|in:draft,sent,received,completed,cancelled';
+        }
+
+        return $rules;
+    }
+
     private function validatePurchaseBillGst(array $data): array
     {
         $cgstPercentage = (float) ($data['cgst_percentage'] ?? 0);
@@ -556,15 +452,9 @@ class PurchaseBillController extends Controller
         $hasSgst = $sgstPercentage > 0;
         $hasIgst = $igstPercentage > 0;
 
-        if (!$hasCgst && !$hasSgst && !$hasIgst) {
+        if (($hasCgst xor $hasSgst) && ($hasCgst || $hasSgst)) {
             throw ValidationException::withMessages([
-                'gst_rule' => 'Please enter either IGST or CGST & SGST.',
-            ]);
-        }
-
-        if (($hasCgst xor $hasSgst)) {
-            throw ValidationException::withMessages([
-                'gst_rule' => 'Both CGST and SGST are required.',
+                'gst_rule' => 'Both CGST and SGST are required when either is specified.',
             ]);
         }
 
@@ -575,11 +465,32 @@ class PurchaseBillController extends Controller
         }
 
         return [
-            'gst_type' => $hasIgst ? 'inter' : 'intra',
             'cgst_percentage' => $hasCgst ? $cgstPercentage : 0,
             'sgst_percentage' => $hasSgst ? $sgstPercentage : 0,
             'igst_percentage' => $hasIgst ? $igstPercentage : 0,
         ];
+    }
+
+    private function validateSupplierInvoiceUnique(int $vendorId, ?string $supplierInvoiceNumber, ?int $ignoreId = null): void
+    {
+        $number = trim((string) $supplierInvoiceNumber);
+        if ($number === '') {
+            return;
+        }
+
+        $query = PurchaseBill::query()
+            ->where('vendor_id', $vendorId)
+            ->where('supplier_invoice_number', $number);
+
+        if ($ignoreId) {
+            $query->where('id', '!=', $ignoreId);
+        }
+
+        if ($query->exists()) {
+            throw ValidationException::withMessages([
+                'supplier_invoice_number' => 'This supplier invoice number already exists for the selected vendor.',
+            ]);
+        }
     }
 
     /**
@@ -621,58 +532,273 @@ class PurchaseBillController extends Controller
         }
     }
 
-    /**
-     * Update stock based on purchase bill items
-     */
-    private function updateStockFromPurchaseBill(PurchaseBill $purchaseBill, array $items)
+    private function buildPurchaseComputation(array $validated, array $items, Vendor $vendor): array
     {
-        foreach ($items as $item) {
-            $itemId = $item['item_id'] ?? null;
-            $quantity = (float) ($item['quantity'] ?? 0);
-            $unitCost = (float) ($item['unit_price'] ?? 0);
-            
-            if (empty($itemId) || $quantity <= 0) {
+        $this->validatePurchaseBillItemsHsn($items);
+        $this->syncItemMasterHsnCodes($items);
+
+        $vendorGstin = trim((string) ($validated['vendor_gstin'] ?? $vendor->gst_number ?? ''));
+        $vendorState = trim((string) ($validated['vendor_state'] ?? $vendor->state ?? ''));
+        $vendorStateCode = trim((string) ($validated['vendor_state_code'] ?? $vendor->state_code ?? ''));
+
+        $place = $this->gstCalculationService->resolvePlaceOfSupply(
+            $vendorStateCode ?: null,
+            $vendorState ?: null,
+            $validated['place_of_supply_code'] ?? null,
+            $validated['place_of_supply'] ?? null,
+        );
+
+        $supplyType = $place['supply_type'];
+        $gstLines = [];
+        $enrichedItems = [];
+        $lineRecords = [];
+        $inventoryLines = [];
+
+        foreach ($items as $index => $row) {
+            if (empty($row['item_id'])) {
                 continue;
             }
 
-            // Get the Item Master record
-            $itemMaster = Item::find($itemId);
-            if (!$itemMaster) {
-                continue;
+            $itemMaster = Item::with(['gstMaster', 'category'])->find($row['item_id']);
+            if (! $itemMaster) {
+                throw ValidationException::withMessages([
+                    'items' => "Product #{$row['item_id']} not found.",
+                ]);
             }
 
-            // Find or create stock item linked to Item Master
-            $stock = Stock::firstOrCreate(
-                ['item_id' => $itemMaster->id],
-                [
-                    'item_name' => $itemMaster->name,
-                    'item_description' => $itemMaster->description ?? '',
-                    'unit' => $itemMaster->unit_type,
-                    'quantity_on_hand' => 0,
-                    'unit_cost' => $unitCost,
-                    'selling_price' => $unitCost,
-                    'total_value' => 0,
-                    'reorder_level' => 0,
-                    'supplier_info' => 'From Purchase Bill: ' . $purchaseBill->po_number,
-                    'last_updated_by' => Auth::id()
-                ]
+            $unit = $this->resolveItemUnit($itemMaster, isset($row['unit_id']) ? (int) $row['unit_id'] : null);
+            $classification = $row['gst_classification']
+                ?? $itemMaster->gst_classification
+                ?? ($itemMaster->gstMaster?->classification)
+                ?? GstCalculationService::TAXABLE;
+
+            $lineInput = [
+                'quantity' => $row['quantity'] ?? 0,
+                'unit_rate' => $row['unit_price'] ?? 0,
+                'discount_percentage' => $row['discount_percentage'] ?? 0,
+                'gst_classification' => $classification,
+                'gst_percentage' => $row['gst_percentage'] ?? $itemMaster->gst_percentage,
+                'gst_master_id' => $row['gst_master_id'] ?? $itemMaster->gst_master_id,
+            ];
+
+            if ($itemMaster->gstMaster) {
+                $lineInput['cgst_percentage'] = $itemMaster->gstMaster->cgst_percentage;
+                $lineInput['sgst_percentage'] = $itemMaster->gstMaster->sgst_percentage;
+                $lineInput['igst_percentage'] = $itemMaster->gstMaster->igst_percentage;
+            }
+
+            $gstLines[] = $lineInput;
+            $calculated = $this->gstCalculationService->calculateLine($lineInput, $supplyType);
+
+            $netRate = $calculated['quantity'] > 0
+                ? round($calculated['taxable_amount'] / $calculated['quantity'], 2)
+                : 0;
+
+            $enriched = array_merge($row, [
+                'unit_id' => $unit->id,
+                'unit_name' => $unit->name,
+                'product_name' => $itemMaster->name,
+                'category_id' => $itemMaster->category_id,
+                'gst_classification' => $calculated['gst_classification'],
+                'gst_percentage' => $calculated['gst_rate'],
+                'net_rate' => $netRate,
+                'amount' => $calculated['line_total'],
+            ]);
+            $enrichedItems[] = $enriched;
+
+            $lineRecords[] = [
+                'item_id' => $itemMaster->id,
+                'unit_id' => $unit->id,
+                'category_id' => $itemMaster->category_id,
+                'product_name' => $itemMaster->name,
+                'unit_name' => $unit->name,
+                'hsn_code' => $row['hsn_code'] ?? $itemMaster->hsn_code,
+                'quantity' => $calculated['quantity'],
+                'unit_price' => $calculated['unit_rate'],
+                'discount_percentage' => $calculated['discount_percentage'],
+                'discount_amount' => $calculated['discount_amount'],
+                'gross_amount' => $calculated['gross_amount'],
+                'taxable_amount' => $calculated['taxable_amount'],
+                'total' => $calculated['line_total'],
+                'gst_classification' => $calculated['gst_classification'],
+                'gst_percentage' => $calculated['gst_rate'],
+                'gst_rate' => $calculated['gst_rate'],
+                'cgst_rate' => $calculated['cgst_rate'],
+                'sgst_rate' => $calculated['sgst_rate'],
+                'igst_rate' => $calculated['igst_rate'],
+                'cgst_amount' => $calculated['cgst_amount'],
+                'sgst_amount' => $calculated['sgst_amount'],
+                'igst_amount' => $calculated['igst_amount'],
+                'total_gst' => $calculated['total_gst'],
+                'gst_master_id' => $lineInput['gst_master_id'] ?? null,
+                'line_index' => $index,
+            ];
+
+            $inventoryLines[] = [
+                'item' => $itemMaster,
+                'unit' => $unit,
+                'quantity' => (float) $calculated['quantity'],
+                'unit_cost' => (float) $calculated['unit_rate'],
+            ];
+        }
+
+        $roundOff = (float) ($validated['round_off'] ?? 0);
+        $document = $this->gstCalculationService->calculateDocument($gstLines, $supplyType, 0);
+
+        $deliveryCharges = (float) ($validated['delivery_charges'] ?? 0);
+        $tcsPercentage = (float) ($validated['tcs_percentage'] ?? 0);
+        $discountAmount = (float) ($validated['discount'] ?? 0);
+
+        $totals = $document['totals'];
+        $preRoundTotal = $totals['taxable_amount'] + $totals['exempted_amount'] + $totals['total_gst'] + $deliveryCharges;
+        $tcsAmount = round($preRoundTotal * ($tcsPercentage / 100), 2);
+        $netAmount = round(max(0, $preRoundTotal + $tcsAmount + $roundOff - $discountAmount), 2);
+
+        $clientGst = (float) ($validated['cgst_amount'] ?? 0)
+            + (float) ($validated['sgst_amount'] ?? 0)
+            + (float) ($validated['igst_amount'] ?? 0);
+        $supplierTaxMismatch = abs($clientGst - (float) $totals['total_gst']) > 0.05;
+
+        $headerPercentages = $this->validatePurchaseBillGst($validated);
+        if ((float) $totals['taxable_amount'] > 0 && $supplyType === 'intra') {
+            $headerPercentages['cgst_percentage'] = $totals['taxable_amount'] > 0
+                ? round(((float) $totals['cgst_amount'] / (float) $totals['taxable_amount']) * 100, 3)
+                : 0;
+            $headerPercentages['sgst_percentage'] = $totals['taxable_amount'] > 0
+                ? round(((float) $totals['sgst_amount'] / (float) $totals['taxable_amount']) * 100, 3)
+                : 0;
+        } elseif ((float) $totals['taxable_amount'] > 0 && $supplyType === 'inter') {
+            $headerPercentages['igst_percentage'] = round(((float) $totals['igst_amount'] / (float) $totals['taxable_amount']) * 100, 3);
+        }
+
+        $subtotal = round($totals['taxable_amount'] + $totals['exempted_amount'], 2);
+        $grossAmountWithDelivery = round($subtotal + $deliveryCharges, 2);
+
+        $itcEligible = filter_var($validated['itc_eligible'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $isGstDocument = filter_var($validated['is_gst_document'] ?? true, FILTER_VALIDATE_BOOLEAN);
+
+        return [
+            'items' => $enrichedItems,
+            'line_records' => $lineRecords,
+            'inventory_lines' => $inventoryLines,
+            'payload' => [
+                'inv_cha_no' => $validated['inv_cha_no'] ?? null,
+                'supplier_invoice_number' => trim((string) ($validated['supplier_invoice_number'] ?? '')) ?: null,
+                'supplier_invoice_date' => $validated['supplier_invoice_date'] ?? null,
+                'vendor_gstin' => $vendorGstin ?: null,
+                'vendor_state' => $vendorState ?: $place['place_of_supply'],
+                'vendor_state_code' => $vendorStateCode ?: $place['place_of_supply_code'],
+                'place_of_supply' => $place['place_of_supply'],
+                'place_of_supply_code' => $place['place_of_supply_code'],
+                'supply_type' => $supplyType,
+                'subtotal' => $subtotal,
+                'delivery_charges' => $deliveryCharges,
+                'gst_type' => $supplyType,
+                'cgst_percentage' => $headerPercentages['cgst_percentage'],
+                'sgst_percentage' => $headerPercentages['sgst_percentage'],
+                'igst_percentage' => $headerPercentages['igst_percentage'],
+                'cgst_amount' => $totals['cgst_amount'],
+                'sgst_amount' => $totals['sgst_amount'],
+                'igst_amount' => $totals['igst_amount'],
+                'taxable_amount' => $totals['taxable_amount'],
+                'exempted_amount' => $totals['exempted_amount'],
+                'gross_subtotal' => $totals['gross_subtotal'],
+                'total_gst' => $totals['total_gst'],
+                'tax' => $totals['total_gst'],
+                'supplier_tax_mismatch' => $supplierTaxMismatch,
+                'itc_eligible' => $itcEligible,
+                'is_gst_document' => $isGstDocument,
+                'tcs_percentage' => $tcsPercentage,
+                'tcs_amount' => $tcsAmount,
+                'round_off' => $roundOff,
+                'gross_amount' => $grossAmountWithDelivery,
+                'discount' => $discountAmount,
+                'total' => $netAmount,
+                'net_amount' => $netAmount,
+            ],
+        ];
+    }
+
+    private function persistPurchaseBillItems(PurchaseBill $purchaseBill, array $lineRecords): void
+    {
+        foreach ($lineRecords as $record) {
+            unset($record['line_index']);
+            PurchaseBillItem::create(array_merge($record, [
+                'purchase_bill_id' => $purchaseBill->id,
+            ]));
+        }
+    }
+
+    private function inventoryAppliesForStatus(?string $status): bool
+    {
+        return in_array($status, ['received', 'completed'], true);
+    }
+
+    private function syncPurchaseInventory(PurchaseBill $purchaseBill, array $inventoryLines, ?string $oldStatus, string $newStatus): void
+    {
+        $wasApplied = $this->inventoryAppliesForStatus($oldStatus);
+        $shouldApply = $this->inventoryAppliesForStatus($newStatus);
+
+        if ($wasApplied || $shouldApply || $newStatus === 'cancelled') {
+            $this->inventoryService->reverseReferenceMovements(
+                'purchase_bill',
+                (int) $purchaseBill->id,
+                $newStatus === 'cancelled' ? 'purchase cancelled' : 'purchase updated'
             );
+        }
 
-            // Update stock quantity
-            $stock->updateQuantity($quantity, $unitCost);
+        if (! $shouldApply || $newStatus === 'cancelled') {
+            return;
+        }
 
-            // Create stock movement record
-            StockMovement::create([
-                'stock_id' => $stock->id,
-                'movement_type' => 'in',
-                'quantity' => $quantity,
-                'unit_cost' => $unitCost,
-                'total_cost' => $quantity * $unitCost,
-                'reference_type' => 'purchase_bill',
-                'reference_id' => $purchaseBill->id,
-                'notes' => 'From Purchase Bill: ' . $purchaseBill->po_number,
-                'created_by' => Auth::id()
+        foreach ($inventoryLines as $line) {
+            if ($line['quantity'] <= 0) {
+                continue;
+            }
+
+            $this->inventoryService->applyMovement(
+                $line['item'],
+                $line['unit'],
+                $line['quantity'],
+                'in',
+                'purchase_bill',
+                (int) $purchaseBill->id,
+                'From Purchase Bill: '.$purchaseBill->po_number,
+                false,
+                $line['unit_cost']
+            );
+        }
+    }
+
+    private function resolveItemUnit(Item $item, ?int $unitId): Unit
+    {
+        if ($unitId) {
+            $unit = Unit::find($unitId);
+            if ($unit) {
+                $this->inventoryService->assertItemUnitAllowed($item, $unit);
+
+                return $unit;
+            }
+        }
+
+        if ($item->primary_unit_id) {
+            $unit = Unit::find($item->primary_unit_id);
+            if ($unit) {
+                return $unit;
+            }
+        }
+
+        $unit = Unit::query()
+            ->where('name', $item->unit_type)
+            ->orWhere('code', $item->unit_type)
+            ->first();
+
+        if (! $unit) {
+            throw ValidationException::withMessages([
+                'items' => "Unit is not configured for product {$item->name}.",
             ]);
         }
+
+        return $unit;
     }
 }

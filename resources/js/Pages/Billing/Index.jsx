@@ -3,11 +3,14 @@ import { Head, Link, router } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { route } from '@/utils/route';
 
-export default function Index({ invoices, customers, filters, flash }) {
+export default function Index({ invoices, customers, filters, flash, financialYears }) {
     const [search, setSearch] = useState(filters.search || '');
     const [customerId, setCustomerId] = useState(filters.customer_id || '');
+    const [paymentStatus, setPaymentStatus] = useState(filters.payment_status || '');
+    const [financialYear, setFinancialYear] = useState(filters.financial_year || '');
     const [dateFrom, setDateFrom] = useState(filters.invoice_date_from || '');
     const [dateTo, setDateTo] = useState(filters.invoice_date_to || '');
+    const yearOptions = Array.isArray(financialYears) ? financialYears : [];
 
     useEffect(() => {
         if (flash?.success) {
@@ -45,6 +48,8 @@ export default function Index({ invoices, customers, filters, flash }) {
         router.get(route('billing.index'), {
             search,
             customer_id: customerId,
+            payment_status: paymentStatus || undefined,
+            financial_year: financialYear || undefined,
             invoice_date_from: dateFrom,
             invoice_date_to: dateTo
         }, { preserveState: true });
@@ -53,6 +58,8 @@ export default function Index({ invoices, customers, filters, flash }) {
     const resetFilters = () => {
         setSearch('');
         setCustomerId('');
+        setPaymentStatus('');
+        setFinancialYear('');
         setDateFrom('');
         setDateTo('');
         router.get(route('billing.index'));
@@ -77,7 +84,7 @@ export default function Index({ invoices, customers, filters, flash }) {
                 </div>
 
                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4 mb-6">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Search</label>
                             <input
@@ -119,6 +126,34 @@ export default function Index({ invoices, customers, filters, flash }) {
                                 className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
                             />
                         </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Status</label>
+                            <select
+                                value={paymentStatus}
+                                onChange={(e) => setPaymentStatus(e.target.value)}
+                                className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                            >
+                                <option value="">All</option>
+                                <option value="paid">Paid</option>
+                                <option value="partial">Partial</option>
+                                <option value="unpaid">Unpaid</option>
+                            </select>
+                        </div>
+                        {yearOptions.length > 0 && (
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Financial Year</label>
+                                <select
+                                    value={financialYear}
+                                    onChange={(e) => setFinancialYear(e.target.value)}
+                                    className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
+                                >
+                                    <option value="">All</option>
+                                    {yearOptions.map((year) => (
+                                        <option key={year} value={year}>{year}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
                     </div>
                     <div className="mt-4 flex space-x-3">
                         <button
