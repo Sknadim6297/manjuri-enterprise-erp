@@ -109,7 +109,8 @@ export default function SidebarLayout({ children }) {
                 children: [
                     { name: 'Financial Reports', href: route('reports.index'), current: route().current('reports.*'), permission: 'daily_reports', menuKey: 'financial_reports' },
                     { name: 'Daily Reports', href: route('daily-reports.index'), current: route().current('daily-reports.*'), permission: 'daily_reports', menuKey: 'daily_reports' },
-                    { name: 'GST Reports', href: '/gst', current: window.location.pathname === '/gst', permission: 'gst_management', menuKey: 'gst_management' },
+                    { name: 'GST Reports', href: route('reports.gst'), current: route().current('reports.gst') || window.location.pathname === '/gst', permission: 'gst_management', menuKey: 'gst_management' },
+                    { name: 'GST Quick View', href: '/gst', current: window.location.pathname === '/gst', permission: 'gst_management', menuKey: 'gst_management' },
                 ],
             },
             {

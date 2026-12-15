@@ -114,7 +114,13 @@ class GSTController extends Controller
     {
         $query = Invoice::whereDate('invoice_date', '>=', $fromDate->toDateString())
             ->whereDate('invoice_date', '<=', $toDate->toDateString())
-            ->where('payment_status', '!=', 'cancelled')
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', '!=', 'cancelled');
+            })
+            ->where(function ($q) {
+                $q->whereNull('document_type')
+                    ->orWhereIn('document_type', ['tax_invoice', 'bill_of_supply']);
+            })
             ->with('customer');
 
         $invoices = $query->get();
@@ -124,35 +130,49 @@ class GSTController extends Controller
         $details = [];
 
         foreach ($invoices as $invoice) {
-            // Keep GST computation consistent with billing/invoice total logic:
-            // GST is calculated on subtotal, while discount is applied separately.
-            $taxable = max(0, (float) $invoice->subtotal);
+            // Prefer stored Phase-3 snapshots — never recalculate historical invoices from masters.
+            $taxable = max(0, (float) ($invoice->taxable_amount ?? $invoice->subtotal ?? 0));
+            $invoiceGST = (float) ($invoice->total_gst ?? 0);
+            if ($invoiceGST <= 0) {
+                $invoiceGST = (float) ($invoice->cgst_amount ?? 0)
+                    + (float) ($invoice->sgst_amount ?? 0)
+                    + (float) ($invoice->igst_amount ?? 0);
+            }
+
             $effectiveRate = (float) ($invoice->gst_percentage ?? 0);
             if ($effectiveRate <= 0) {
-                $effectiveRate = (float) (($invoice->cgst_percentage ?? 0) + ($invoice->sgst_percentage ?? 0));
+                $igstPct = (float) ($invoice->igst_percentage ?? 0);
+                $effectiveRate = $igstPct > 0
+                    ? $igstPct
+                    : (float) (($invoice->cgst_percentage ?? 0) + ($invoice->sgst_percentage ?? 0));
             }
-            $invoiceGST = round($taxable * ($effectiveRate / 100), 2);
 
             if ($gstRate !== null && $effectiveRate != (float) $gstRate) {
                 continue;
             }
 
-            if ($invoiceGST > 0) {
+            if ($invoiceGST > 0 || $taxable > 0) {
                 $totalGST += $invoiceGST;
                 $totalTaxable += $taxable;
 
                 $rateKey = number_format($effectiveRate, 2, '.', '');
-                if (!isset($rateSummary[$rateKey])) {
+                if (! isset($rateSummary[$rateKey])) {
                     $rateSummary[$rateKey] = [
                         'rate' => (float) $rateKey,
                         'taxable' => 0,
                         'gst' => 0,
+                        'cgst' => 0,
+                        'sgst' => 0,
+                        'igst' => 0,
                         'count' => 0,
                     ];
                 }
 
                 $rateSummary[$rateKey]['taxable'] += $taxable;
                 $rateSummary[$rateKey]['gst'] += $invoiceGST;
+                $rateSummary[$rateKey]['cgst'] += (float) ($invoice->cgst_amount ?? 0);
+                $rateSummary[$rateKey]['sgst'] += (float) ($invoice->sgst_amount ?? 0);
+                $rateSummary[$rateKey]['igst'] += (float) ($invoice->igst_amount ?? 0);
                 $rateSummary[$rateKey]['count'] += 1;
 
                 $details[] = [
@@ -161,8 +181,11 @@ class GSTController extends Controller
                     'customer_name' => $invoice->customer->name ?? 'N/A',
                     'gst_rate' => $effectiveRate,
                     'taxable_amount' => round($taxable, 2),
+                    'cgst_amount' => round((float) ($invoice->cgst_amount ?? 0), 2),
+                    'sgst_amount' => round((float) ($invoice->sgst_amount ?? 0), 2),
+                    'igst_amount' => round((float) ($invoice->igst_amount ?? 0), 2),
                     'gst_amount' => round($invoiceGST, 2),
-                    'total_amount' => $invoice->total
+                    'total_amount' => $invoice->total,
                 ];
             }
         }
@@ -199,6 +222,9 @@ class GSTController extends Controller
         $query = PurchaseBill::whereDate('po_date', '>=', $fromDate->toDateString())
             ->whereDate('po_date', '<=', $toDate->toDateString())
             ->where('status', '!=', 'cancelled')
+            ->where(function ($q) {
+                $q->whereNull('document_type')->orWhere('document_type', '!=', 'debit_note');
+            })
             ->with('vendor');
 
         $purchaseBills = $query->get();
@@ -208,8 +234,16 @@ class GSTController extends Controller
         $details = [];
 
         foreach ($purchaseBills as $bill) {
-            $billGST = 0;
-            $billTaxable = (float) ($bill->gross_amount ?? $bill->subtotal ?? 0);
+            $billGST = (float) ($bill->total_gst ?? 0);
+            if ($billGST <= 0) {
+                $billGST = (float) ($bill->cgst_amount ?? 0)
+                    + (float) ($bill->sgst_amount ?? 0)
+                    + (float) ($bill->igst_amount ?? 0);
+            }
+            if ($billGST <= 0) {
+                $billGST = (float) ($bill->tax ?? 0);
+            }
+            $billTaxable = (float) ($bill->taxable_amount ?? $bill->gross_amount ?? $bill->subtotal ?? 0);
 
             $effectiveRate = null;
             if ((float) ($bill->igst_percentage ?? 0) > 0) {
@@ -222,46 +256,28 @@ class GSTController extends Controller
                 continue;
             }
 
-            if ((float) ($bill->cgst_amount ?? 0) || (float) ($bill->sgst_amount ?? 0) || (float) ($bill->igst_amount ?? 0)) {
-                $billGST = (float) ($bill->cgst_amount ?? 0) + (float) ($bill->sgst_amount ?? 0) + (float) ($bill->igst_amount ?? 0);
-            } else {
-                $items = $bill->items ?? [];
-                $billGST = 0;
-                $billTaxable = 0;
-
-                if (is_array($items)) {
-                    foreach ($items as $item) {
-                        $gstPercentage = (float) ($item['gst_percentage'] ?? 0);
-                        $itemAmount = (float) ($item['amount'] ?? $item['total'] ?? 0);
-
-                        if ($gstPercentage > 0 && $itemAmount > 0) {
-                            if ($gstRate === null || $gstPercentage == (float) $gstRate) {
-                                $itemTaxable = $itemAmount;
-                                $gstAmount = $itemTaxable * ($gstPercentage / 100);
-                                $billGST += $gstAmount;
-                                $billTaxable += $itemTaxable;
-                            }
-                        }
-                    }
-                }
-            }
-
-            if ($billGST > 0) {
+            if ($billGST > 0 || $billTaxable > 0) {
                 $totalGST += $billGST;
                 $totalTaxable += $billTaxable;
 
                 $rateKey = number_format((float) $effectiveRate, 2, '.', '');
-                if (!isset($rateSummary[$rateKey])) {
+                if (! isset($rateSummary[$rateKey])) {
                     $rateSummary[$rateKey] = [
                         'rate' => (float) $rateKey,
                         'taxable' => 0,
                         'gst' => 0,
+                        'cgst' => 0,
+                        'sgst' => 0,
+                        'igst' => 0,
                         'count' => 0,
                     ];
                 }
 
                 $rateSummary[$rateKey]['taxable'] += $billTaxable;
                 $rateSummary[$rateKey]['gst'] += $billGST;
+                $rateSummary[$rateKey]['cgst'] += (float) ($bill->cgst_amount ?? 0);
+                $rateSummary[$rateKey]['sgst'] += (float) ($bill->sgst_amount ?? 0);
+                $rateSummary[$rateKey]['igst'] += (float) ($bill->igst_amount ?? 0);
                 $rateSummary[$rateKey]['count'] += 1;
 
                 $details[] = [
@@ -270,8 +286,12 @@ class GSTController extends Controller
                     'vendor_name' => $bill->vendor->name ?? 'N/A',
                     'gst_rate' => $effectiveRate,
                     'taxable_amount' => round($billTaxable, 2),
+                    'cgst_amount' => round((float) ($bill->cgst_amount ?? 0), 2),
+                    'sgst_amount' => round((float) ($bill->sgst_amount ?? 0), 2),
+                    'igst_amount' => round((float) ($bill->igst_amount ?? 0), 2),
                     'gst_amount' => round($billGST, 2),
-                    'total_amount' => $bill->total
+                    'itc_eligible' => (bool) ($bill->itc_eligible ?? false),
+                    'total_amount' => $bill->total,
                 ];
             }
         }

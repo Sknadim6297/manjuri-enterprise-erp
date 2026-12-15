@@ -207,12 +207,28 @@ export default function Index({ invoices, customers, filters, flash, financialYe
                                                     >
                                                         View
                                                     </Link>
-                                                    <Link
-                                                        href={route('billing.edit', invoice.id)}
-                                                        className="text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-gray-100 text-sm"
+                                                    {invoice.status !== 'cancelled' && invoice.document_type !== 'credit_note' && (
+                                                        <Link
+                                                            href={route('billing.edit', invoice.id)}
+                                                            className="text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-gray-100 text-sm"
+                                                        >
+                                                            Edit
+                                                        </Link>
+                                                    )}
+                                                    {invoice.status !== 'cancelled' && invoice.document_type !== 'credit_note' && (
+                                                        <Link
+                                                            href={route('billing.return.create', invoice.id)}
+                                                            className="text-amber-600 hover:text-amber-700 text-sm"
+                                                        >
+                                                            Return
+                                                        </Link>
+                                                    )}
+                                                    <a
+                                                        href={`${route('billing.download', invoice.id)}?copy=customer`}
+                                                        className="text-teal-600 hover:text-teal-700 text-sm"
                                                     >
-                                                        Edit
-                                                    </Link>
+                                                        PDF
+                                                    </a>
                                                 </div>
                                             </td>
                                         </tr>

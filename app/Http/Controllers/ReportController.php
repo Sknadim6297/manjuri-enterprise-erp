@@ -98,22 +98,23 @@ class ReportController extends Controller
     public function partyLedger(Request $request)
     {
         $request->validate([
-            'party_type' => 'required|in:customer,vendor',
-            'party_id' => 'required|integer',
+            'party_type' => 'nullable|in:customer,vendor',
+            'party_id' => 'nullable|integer',
         ]);
 
         $filters = $this->reports->resolveFilters($request);
-        $ledger = $this->reports->partyLedger(
-            $request->input('party_type'),
-            (int) $request->input('party_id'),
-            $filters
-        );
+        $partyType = $request->input('party_type', 'customer');
+        $partyId = $request->filled('party_id') ? (int) $request->input('party_id') : null;
+
+        $ledger = $partyId
+            ? $this->reports->partyLedger($partyType, $partyId, $filters)
+            : [];
 
         return Inertia::render('Reports/Ledger', [
             'filters' => $filters,
             'filterOptions' => $this->reports->filterOptions(),
-            'partyType' => $request->input('party_type'),
-            'partyId' => (int) $request->input('party_id'),
+            'partyType' => $partyType,
+            'partyId' => $partyId ?: '',
             'ledger' => $ledger,
         ]);
     }

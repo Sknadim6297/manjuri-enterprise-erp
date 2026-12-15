@@ -59,6 +59,22 @@ export default function Show({ auth, purchaseBill }) {
                                 </div>
                             </div>
                             <div className="flex items-center space-x-3">
+                                {purchaseBill.document_type !== 'debit_note' && purchaseBill.status !== 'cancelled' && (
+                                    <Link
+                                        href={route('purchase-bills.return.create', purchaseBill.id)}
+                                        className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                    >
+                                        Purchase Return
+                                    </Link>
+                                )}
+                                {purchaseBill.vendor_id && (
+                                    <Link
+                                        href={`${route('reports.ledger')}?party_type=vendor&party_id=${purchaseBill.vendor_id}`}
+                                        className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                    >
+                                        Vendor Ledger
+                                    </Link>
+                                )}
                                 <Link
                                     href={route('purchase-bills.edit', purchaseBill.id)}
                                     className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200 flex items-center"

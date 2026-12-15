@@ -135,31 +135,40 @@ export default function Show({ invoice, flash }) {
     };
 
     const lineItems = [
-        ...(invoice.service_items || []).map((item) => ({
-            id: `service-${item.id}`,
-            type: 'Service',
-            name: item.service?.name || 'Service',
-            hsn_code: item.service?.hsn_code || '-',
-            description: item.service?.description || '-',
-            measurement: '-',
-            quantity: item.quantity,
-            unit_price: item.unit_price,
-            total: item.total
-        })),
+        ...((invoice.service_items || []).length > 0
+            ? (invoice.service_items || []).map((item) => ({
+                id: `service-${item.id}`,
+                type: 'Historical Service',
+                name: item.service?.name || 'Service',
+                hsn_code: item.service?.hsn_code || '-',
+                description: item.service?.description || '-',
+                measurement: '-',
+                quantity: item.quantity,
+                unit_price: item.unit_price,
+                total: item.total,
+                cgst_amount: 0,
+                sgst_amount: 0,
+                igst_amount: 0,
+            }))
+            : []),
         ...(invoice.product_items || []).map((item) => ({
             id: `product-${item.id}`,
-            type: 'Product',
-            name: item.stock?.item_name || 'Product',
+            type: item.gst_classification || 'Product',
+            name: item.product_name || item.stock?.item_name || 'Product',
             hsn_code: item.hsn_code || item.stock?.item?.hsn_code || '-',
             category: item.category?.name || item.stock?.item?.category?.name || '-',
             description: item.stock?.item_description || '-',
-            measurement: item.stock?.unit || '-',
+            measurement: item.unit_name || item.stock?.unit || '-',
             quantity: item.quantity,
             unit_price: item.unit_price,
             discount_percentage: item.discount_percentage || 0,
             discount_amount: item.discount_amount || 0,
-            total: item.total
-        }))
+            taxable_amount: item.taxable_amount,
+            cgst_amount: item.cgst_amount || 0,
+            sgst_amount: item.sgst_amount || 0,
+            igst_amount: item.igst_amount || 0,
+            total: item.total || item.line_total || item.taxable_amount,
+        })),
     ];
 
     return (
@@ -176,7 +185,7 @@ export default function Show({ invoice, flash }) {
                         <p className="text-gray-600 dark:text-gray-400 mt-1">Created on {new Date(invoice.invoice_date).toLocaleDateString()}</p>
                     </div>
                     <div className="mt-4 md:mt-0 flex flex-wrap gap-3">
-                        {invoice.payment_status !== 'paid' && (
+                        {invoice.payment_status !== 'paid' && !isCancelled && invoice.document_type !== 'credit_note' && (
                             <button
                                 onClick={() => setShowPaymentModal(true)}
                                 className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
@@ -184,19 +193,51 @@ export default function Show({ invoice, flash }) {
                                 Add Payment
                             </button>
                         )}
+                        {!isCancelled && invoice.document_type !== 'credit_note' && (
+                            <Link
+                                href={route('billing.edit', invoice.id)}
+                                className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                            >
+                                Edit
+                            </Link>
+                        )}
+                        {!isCancelled && invoice.document_type !== 'credit_note' && (
+                            <Link
+                                href={route('billing.return.create', invoice.id)}
+                                className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                            >
+                                Sales Return
+                            </Link>
+                        )}
+                        {invoice.document_type === 'credit_note' && (
+                            <a
+                                href={route('billing.credit-note.download', invoice.id)}
+                                className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                            >
+                                Download Credit Note
+                            </a>
+                        )}
                         <a
                             href={getInvoiceDownloadHref('customer')}
                             className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                         >
-                            Download Customer Copy
+                            Download PDF
                         </a>
                         <a
                             href={getInvoiceDownloadHref('duplicate')}
                             className="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                         >
-                            Download Duplicate Copy
+                            Duplicate Copy
                         </a>
-                        {!isCancelled && (
+                        {invoice.customer_id && (
+                            <Link
+                                href={`${route('reports.ledger')}?party_type=customer&party_id=${invoice.customer_id}`}
+                                className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                            >
+                                Party Ledger
+                            </Link>
+                        )}
+                        {!isCancelled && invoice.document_type !== 'credit_note' && (
                             <button
                                 type="button"
                                 onClick={handleCancelInvoice}
@@ -296,25 +337,53 @@ export default function Show({ invoice, flash }) {
                             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Payment Summary</h2>
                             <div className="space-y-3 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">Subtotal</span>
-                                    <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.subtotal)}</span>
+                                    <span className="text-gray-600 dark:text-gray-400">Gross Subtotal</span>
+                                    <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.gross_subtotal ?? invoice.subtotal)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">C G.S.T ({parseFloat(invoice.cgst_percentage || 0).toFixed(2)}%)</span>
-                                    <span className="text-gray-900 dark:text-white">{formatCurrency((parseFloat(invoice.subtotal || 0) * (parseFloat(invoice.cgst_percentage || 0) || 0)) / 100)}</span>
+                                    <span className="text-gray-600 dark:text-gray-400">Taxable</span>
+                                    <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.taxable_amount ?? invoice.subtotal)}</span>
                                 </div>
+                                {(parseFloat(invoice.exempted_amount || 0) > 0) && (
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600 dark:text-gray-400">Exempted / Non-GST</span>
+                                        <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.exempted_amount)}</span>
+                                    </div>
+                                )}
+                                {(parseFloat(invoice.cgst_amount || 0) > 0) && (
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600 dark:text-gray-400">CGST</span>
+                                        <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.cgst_amount)}</span>
+                                    </div>
+                                )}
+                                {(parseFloat(invoice.sgst_amount || 0) > 0) && (
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600 dark:text-gray-400">SGST</span>
+                                        <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.sgst_amount)}</span>
+                                    </div>
+                                )}
+                                {(parseFloat(invoice.igst_amount || 0) > 0) && (
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600 dark:text-gray-400">IGST</span>
+                                        <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.igst_amount)}</span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">S G.S.T ({parseFloat(invoice.sgst_percentage || 0).toFixed(2)}%)</span>
-                                    <span className="text-gray-900 dark:text-white">{formatCurrency((parseFloat(invoice.subtotal || 0) * (parseFloat(invoice.sgst_percentage || 0) || 0)) / 100)}</span>
+                                    <span className="text-gray-600 dark:text-gray-400">Total GST</span>
+                                    <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.total_gst ?? ((parseFloat(invoice.cgst_amount || 0) + parseFloat(invoice.sgst_amount || 0) + parseFloat(invoice.igst_amount || 0)))}</span>
                                 </div>
-                                <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">Total GST ({parseFloat(invoice.gst_percentage || ((parseFloat(invoice.cgst_percentage || 0) + parseFloat(invoice.sgst_percentage || 0)))).toFixed(2)}%)</span>
-                                    <span className="text-gray-900 dark:text-white">{formatCurrency((parseFloat(invoice.subtotal || 0) * (parseFloat(invoice.gst_percentage || ((parseFloat(invoice.cgst_percentage || 0) + parseFloat(invoice.sgst_percentage || 0)))) || 0)) / 100)}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-gray-600 dark:text-gray-400">Discount ({parseFloat(invoice.invoice_discount_percent || 0).toFixed(2)}%)</span>
-                                    <span className="text-gray-900 dark:text-white">-{formatCurrency(invoice.discount)}</span>
-                                </div>
+                                {(parseFloat(invoice.discount || 0) > 0) && (
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600 dark:text-gray-400">Discount</span>
+                                        <span className="text-gray-900 dark:text-white">-{formatCurrency(invoice.discount)}</span>
+                                    </div>
+                                )}
+                                {(parseFloat(invoice.round_off || 0) !== 0) && (
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600 dark:text-gray-400">Round Off</span>
+                                        <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.round_off)}</span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between text-base font-semibold border-t border-gray-200 dark:border-gray-700 pt-2">
                                     <span className="text-gray-900 dark:text-white">Total Amount</span>
                                     <span className="text-gray-900 dark:text-white">{formatCurrency(invoice.total)}</span>

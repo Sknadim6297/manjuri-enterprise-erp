@@ -34,6 +34,18 @@ export default function Show({ customer }) {
                         </div>
                         <div className="flex space-x-3">
                             <Link
+                                href={`${route('reports.ledger')}?party_type=customer&party_id=${customer.id}`}
+                                className="bg-slate-600 hover:bg-slate-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                            >
+                                Party Ledger
+                            </Link>
+                            <Link
+                                href={`${route('billing.create')}?customer_id=${customer.id}`}
+                                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                            >
+                                New Sale
+                            </Link>
+                            <Link
                                 href={route('customers.edit', customer.id)}
                                 className="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
                             >

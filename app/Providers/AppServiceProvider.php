@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Listeners\LogAuthenticationActivity;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +25,31 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(CommandStarting::class, function (CommandStarting $event) {
+            $destructive = [
+                'migrate:fresh',
+                'migrate:refresh',
+                'migrate:reset',
+                'db:wipe',
+                'schema:drop',
+            ];
+
+            if (! in_array($event->command, $destructive, true)) {
+                return;
+            }
+
+            $database = (string) config('database.connections.'.config('database.default').'.database');
+            $input = $event->input;
+            $forceWorking = $input && method_exists($input, 'getParameterOption')
+                ? (bool) $input->getParameterOption('--force-working', false)
+                : false;
+
+            if ($database === 'manjuri_enterprise' && ! $forceWorking) {
+                $event->output->writeln('<error>Blocked: destructive command against working DB manjuri_enterprise. Use manjuri_enterprise_testing only.</error>');
+                exit(1);
+            }
+        });
+
         Vite::prefetch(concurrency: 3);
         
         // Share auth-related access data with all Inertia responses
