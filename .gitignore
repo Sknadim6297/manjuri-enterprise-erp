@@ -3,8 +3,10 @@
 .env
 .env.backup
 .env.production
+.env.testing
 .phpactor.json
 .phpunit.result.cache
+pest-*.txt
 /.fleet
 /.idea
 /.nova
@@ -13,13 +15,19 @@
 /.zed
 /auth.json
 /node_modules
-#/public/build
+# Keep production Vite assets in Git for Windows Plesk (no SSH/npm on server)
+!/public/build/
+!/public/build/**
 /public/hot
 /public/storage
 /public/public
-.env.testing
+/bootstrap/cache/*.php
 /storage/*.key
 /storage/pail
+/storage/logs/*
+!/storage/logs/.gitignore
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
 /vendor
 Homestead.json
 Homestead.yaml
