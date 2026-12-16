@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\GstMaster;
+use App\Services\GstCalculationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class GstMasterController extends Controller
@@ -29,8 +31,11 @@ class GstMasterController extends Controller
             $query->where('is_active', $request->status === 'active');
         }
 
+        $gstMasters = $query->paginate(15)->withQueryString();
+        $gstMasters->getCollection()->transform(fn (GstMaster $master) => $this->withConfigurationStatus($master));
+
         return Inertia::render('GstMaster/Index', [
-            'gstMasters' => $query->paginate(15)->withQueryString(),
+            'gstMasters' => $gstMasters,
             'filters' => $request->only(['search', 'classification', 'status']),
             'classifications' => GstMaster::CLASSIFICATIONS,
         ]);
@@ -54,14 +59,14 @@ class GstMasterController extends Controller
     public function show(GstMaster $gstMaster)
     {
         return Inertia::render('GstMaster/Show', [
-            'gstMaster' => $gstMaster,
+            'gstMaster' => $this->withConfigurationStatus($gstMaster),
         ]);
     }
 
     public function edit(GstMaster $gstMaster)
     {
         return Inertia::render('GstMaster/Edit', [
-            'gstMaster' => $gstMaster,
+            'gstMaster' => $this->withConfigurationStatus($gstMaster),
             'classifications' => GstMaster::CLASSIFICATIONS,
         ]);
     }
@@ -104,7 +109,13 @@ class GstMasterController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $zeroTax = in_array($validated['classification'], ['exempted', 'exempt', 'nil_rated', 'non_gst'], true);
+        $gstService = app(GstCalculationService::class);
+        $rateErrors = $gstService->validateMasterRates($validated['classification'], $validated);
+        if ($rateErrors !== []) {
+            throw ValidationException::withMessages($rateErrors);
+        }
+
+        $zeroTax = $gstService->isZeroRated($validated['classification']);
 
         if ($zeroTax) {
             $validated['gst_percentage'] = 0;
@@ -112,14 +123,25 @@ class GstMasterController extends Controller
             $validated['sgst_percentage'] = 0;
             $validated['igst_percentage'] = 0;
         } else {
-            $validated['gst_percentage'] = (float) ($validated['gst_percentage'] ?? 0);
-            $validated['cgst_percentage'] = (float) ($validated['cgst_percentage'] ?? 0);
-            $validated['sgst_percentage'] = (float) ($validated['sgst_percentage'] ?? 0);
-            $validated['igst_percentage'] = (float) ($validated['igst_percentage'] ?? 0);
+            $validated['gst_percentage'] = (float) $validated['igst_percentage'];
+            $validated['cgst_percentage'] = (float) $validated['cgst_percentage'];
+            $validated['sgst_percentage'] = (float) $validated['sgst_percentage'];
+            $validated['igst_percentage'] = (float) $validated['igst_percentage'];
         }
 
         $validated['is_active'] = $request->boolean('is_active', true);
 
         return $validated;
+    }
+
+    private function withConfigurationStatus(GstMaster $gstMaster): GstMaster
+    {
+        $errors = app(GstCalculationService::class)->validateMasterRates(
+            $gstMaster->classification,
+            $gstMaster->toArray()
+        );
+        $gstMaster->setAttribute('configuration_valid', $errors === []);
+
+        return $gstMaster;
     }
 }

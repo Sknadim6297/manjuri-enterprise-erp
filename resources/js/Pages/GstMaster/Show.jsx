@@ -20,6 +20,9 @@ export default function Show({ gstMaster }) {
                     <p><span className="font-medium">CGST %:</span> {gstMaster.cgst_percentage}</p>
                     <p><span className="font-medium">SGST %:</span> {gstMaster.sgst_percentage}</p>
                     <p><span className="font-medium">IGST %:</span> {gstMaster.igst_percentage}</p>
+                    {!gstMaster.configuration_valid && (
+                        <p className="text-amber-700 dark:text-amber-300">This legacy taxable configuration needs correction before it can be assigned to a product.</p>
+                    )}
                     <p><span className="font-medium">Status:</span> {gstMaster.is_active ? 'Active' : 'Inactive'}</p>
                 </div>
             </div>

@@ -121,95 +121,53 @@ class GSTController extends Controller
                 $q->whereNull('document_type')
                     ->orWhereIn('document_type', ['tax_invoice', 'bill_of_supply']);
             })
-            ->with('customer');
+            ->with(['customer', 'productItems']);
 
         $invoices = $query->get();
-        $totalGST = 0;
-        $totalTaxable = 0;
-        $rateSummary = [];
-        $details = [];
+        $summary = $this->emptyGstSummary();
 
         foreach ($invoices as $invoice) {
-            // Prefer stored Phase-3 snapshots — never recalculate historical invoices from masters.
-            $taxable = max(0, (float) ($invoice->taxable_amount ?? $invoice->subtotal ?? 0));
-            $invoiceGST = (float) ($invoice->total_gst ?? 0);
-            if ($invoiceGST <= 0) {
-                $invoiceGST = (float) ($invoice->cgst_amount ?? 0)
-                    + (float) ($invoice->sgst_amount ?? 0)
-                    + (float) ($invoice->igst_amount ?? 0);
-            }
-
-            $effectiveRate = (float) ($invoice->gst_percentage ?? 0);
-            if ($effectiveRate <= 0) {
-                $igstPct = (float) ($invoice->igst_percentage ?? 0);
-                $effectiveRate = $igstPct > 0
-                    ? $igstPct
-                    : (float) (($invoice->cgst_percentage ?? 0) + ($invoice->sgst_percentage ?? 0));
-            }
-
-            if ($gstRate !== null && $effectiveRate != (float) $gstRate) {
-                continue;
-            }
-
-            if ($invoiceGST > 0 || $taxable > 0) {
-                $totalGST += $invoiceGST;
-                $totalTaxable += $taxable;
-
-                $rateKey = number_format($effectiveRate, 2, '.', '');
-                if (! isset($rateSummary[$rateKey])) {
-                    $rateSummary[$rateKey] = [
-                        'rate' => (float) $rateKey,
-                        'taxable' => 0,
-                        'gst' => 0,
-                        'cgst' => 0,
-                        'sgst' => 0,
-                        'igst' => 0,
-                        'count' => 0,
-                    ];
+            if ($invoice->productItems->isNotEmpty()) {
+                foreach ($invoice->productItems as $line) {
+                    $this->appendGstSummaryLine($summary, $gstRate, (float) $line->gst_rate, (float) $line->taxable_amount, (float) $line->cgst_amount, (float) $line->sgst_amount, (float) $line->igst_amount, [
+                        'invoice_number' => $invoice->invoice_number,
+                        'invoice_date' => $invoice->invoice_date->format('Y-m-d'),
+                        'customer_name' => $invoice->customer->name ?? 'N/A',
+                        'total_amount' => $line->total,
+                    ]);
                 }
-
-                $rateSummary[$rateKey]['taxable'] += $taxable;
-                $rateSummary[$rateKey]['gst'] += $invoiceGST;
-                $rateSummary[$rateKey]['cgst'] += (float) ($invoice->cgst_amount ?? 0);
-                $rateSummary[$rateKey]['sgst'] += (float) ($invoice->sgst_amount ?? 0);
-                $rateSummary[$rateKey]['igst'] += (float) ($invoice->igst_amount ?? 0);
-                $rateSummary[$rateKey]['count'] += 1;
-
-                $details[] = [
+            } else {
+                $taxable = max(0, (float) ($invoice->taxable_amount ?? $invoice->subtotal ?? 0));
+                $this->appendGstSummaryLine($summary, $gstRate, $this->documentGstRate($invoice), $taxable, (float) ($invoice->cgst_amount ?? 0), (float) ($invoice->sgst_amount ?? 0), (float) ($invoice->igst_amount ?? 0), [
                     'invoice_number' => $invoice->invoice_number,
                     'invoice_date' => $invoice->invoice_date->format('Y-m-d'),
                     'customer_name' => $invoice->customer->name ?? 'N/A',
-                    'gst_rate' => $effectiveRate,
-                    'taxable_amount' => round($taxable, 2),
-                    'cgst_amount' => round((float) ($invoice->cgst_amount ?? 0), 2),
-                    'sgst_amount' => round((float) ($invoice->sgst_amount ?? 0), 2),
-                    'igst_amount' => round((float) ($invoice->igst_amount ?? 0), 2),
-                    'gst_amount' => round($invoiceGST, 2),
                     'total_amount' => $invoice->total,
-                ];
+                    'fallback_gst' => $this->documentGstAmount($invoice),
+                ]);
             }
         }
 
-        usort($details, function ($a, $b) {
+        usort($summary['details'], function ($a, $b) {
             return strcmp($a['invoice_date'], $b['invoice_date']);
         });
 
-        $rateSummary = array_values($rateSummary);
+        $rateSummary = array_values($summary['rate_summary']);
         usort($rateSummary, function ($a, $b) {
             return $a['rate'] <=> $b['rate'];
         });
 
-        foreach ($rateSummary as &$summary) {
-            $summary['taxable'] = round($summary['taxable'], 2);
-            $summary['gst'] = round($summary['gst'], 2);
+        foreach ($rateSummary as &$rateRow) {
+            $rateRow['taxable'] = round($rateRow['taxable'], 2);
+            $rateRow['gst'] = round($rateRow['gst'], 2);
         }
-        unset($summary);
+        unset($rateRow);
 
         return [
-            'total' => round($totalGST, 2),
-            'taxable_total' => round($totalTaxable, 2),
-            'count' => count($details),
-            'details' => $details,
+            'total' => round($summary['total_gst'], 2),
+            'taxable_total' => round($summary['taxable_total'], 2),
+            'count' => count(array_unique(array_filter(array_column($summary['details'], 'invoice_number')))),
+            'details' => $summary['details'],
             'rate_summary' => $rateSummary,
         ];
     }
@@ -225,98 +183,133 @@ class GSTController extends Controller
             ->where(function ($q) {
                 $q->whereNull('document_type')->orWhere('document_type', '!=', 'debit_note');
             })
-            ->with('vendor');
+            ->with(['vendor', 'purchaseBillItems']);
 
         $purchaseBills = $query->get();
-        $totalGST = 0;
-        $totalTaxable = 0;
-        $rateSummary = [];
-        $details = [];
+        $summary = $this->emptyGstSummary();
 
         foreach ($purchaseBills as $bill) {
-            $billGST = (float) ($bill->total_gst ?? 0);
-            if ($billGST <= 0) {
-                $billGST = (float) ($bill->cgst_amount ?? 0)
-                    + (float) ($bill->sgst_amount ?? 0)
-                    + (float) ($bill->igst_amount ?? 0);
-            }
-            if ($billGST <= 0) {
-                $billGST = (float) ($bill->tax ?? 0);
-            }
-            $billTaxable = (float) ($bill->taxable_amount ?? $bill->gross_amount ?? $bill->subtotal ?? 0);
-
-            $effectiveRate = null;
-            if ((float) ($bill->igst_percentage ?? 0) > 0) {
-                $effectiveRate = (float) $bill->igst_percentage;
-            } else {
-                $effectiveRate = (float) (($bill->cgst_percentage ?? 0) + ($bill->sgst_percentage ?? 0));
-            }
-
-            if ($gstRate !== null && $effectiveRate != (float) $gstRate) {
-                continue;
-            }
-
-            if ($billGST > 0 || $billTaxable > 0) {
-                $totalGST += $billGST;
-                $totalTaxable += $billTaxable;
-
-                $rateKey = number_format((float) $effectiveRate, 2, '.', '');
-                if (! isset($rateSummary[$rateKey])) {
-                    $rateSummary[$rateKey] = [
-                        'rate' => (float) $rateKey,
-                        'taxable' => 0,
-                        'gst' => 0,
-                        'cgst' => 0,
-                        'sgst' => 0,
-                        'igst' => 0,
-                        'count' => 0,
-                    ];
+            if ($bill->purchaseBillItems->isNotEmpty()) {
+                foreach ($bill->purchaseBillItems as $line) {
+                    $this->appendGstSummaryLine($summary, $gstRate, (float) $line->gst_rate, (float) $line->taxable_amount, (float) $line->cgst_amount, (float) $line->sgst_amount, (float) $line->igst_amount, [
+                        'po_number' => $bill->po_number,
+                        'po_date' => $bill->po_date->format('Y-m-d'),
+                        'vendor_name' => $bill->vendor->name ?? 'N/A',
+                        'itc_eligible' => (bool) ($bill->itc_eligible ?? false),
+                        'total_amount' => $line->total,
+                    ]);
                 }
-
-                $rateSummary[$rateKey]['taxable'] += $billTaxable;
-                $rateSummary[$rateKey]['gst'] += $billGST;
-                $rateSummary[$rateKey]['cgst'] += (float) ($bill->cgst_amount ?? 0);
-                $rateSummary[$rateKey]['sgst'] += (float) ($bill->sgst_amount ?? 0);
-                $rateSummary[$rateKey]['igst'] += (float) ($bill->igst_amount ?? 0);
-                $rateSummary[$rateKey]['count'] += 1;
-
-                $details[] = [
+            } else {
+                $billTaxable = (float) ($bill->taxable_amount ?? $bill->gross_amount ?? $bill->subtotal ?? 0);
+                $fallbackGst = $this->documentGstAmount($bill);
+                $this->appendGstSummaryLine($summary, $gstRate, $this->documentGstRate($bill), $billTaxable, (float) ($bill->cgst_amount ?? 0), (float) ($bill->sgst_amount ?? 0), (float) ($bill->igst_amount ?? 0), [
                     'po_number' => $bill->po_number,
                     'po_date' => $bill->po_date->format('Y-m-d'),
                     'vendor_name' => $bill->vendor->name ?? 'N/A',
-                    'gst_rate' => $effectiveRate,
-                    'taxable_amount' => round($billTaxable, 2),
-                    'cgst_amount' => round((float) ($bill->cgst_amount ?? 0), 2),
-                    'sgst_amount' => round((float) ($bill->sgst_amount ?? 0), 2),
-                    'igst_amount' => round((float) ($bill->igst_amount ?? 0), 2),
-                    'gst_amount' => round($billGST, 2),
                     'itc_eligible' => (bool) ($bill->itc_eligible ?? false),
                     'total_amount' => $bill->total,
-                ];
+                    'fallback_gst' => $fallbackGst,
+                ]);
             }
         }
 
-        usort($details, function ($a, $b) {
+        usort($summary['details'], function ($a, $b) {
             return strcmp($a['po_date'], $b['po_date']);
         });
 
-        $rateSummary = array_values($rateSummary);
+        $rateSummary = array_values($summary['rate_summary']);
         usort($rateSummary, function ($a, $b) {
             return $a['rate'] <=> $b['rate'];
         });
 
-        foreach ($rateSummary as &$summary) {
-            $summary['taxable'] = round($summary['taxable'], 2);
-            $summary['gst'] = round($summary['gst'], 2);
+        foreach ($rateSummary as &$rateRow) {
+            $rateRow['taxable'] = round($rateRow['taxable'], 2);
+            $rateRow['gst'] = round($rateRow['gst'], 2);
         }
-        unset($summary);
+        unset($rateRow);
 
         return [
-            'total' => round($totalGST, 2),
-            'taxable_total' => round($totalTaxable, 2),
-            'count' => count($details),
-            'details' => $details,
+            'total' => round($summary['total_gst'], 2),
+            'taxable_total' => round($summary['taxable_total'], 2),
+            'count' => count(array_unique(array_filter(array_column($summary['details'], 'po_number')))),
+            'details' => $summary['details'],
             'rate_summary' => $rateSummary,
         ];
+    }
+
+    private function emptyGstSummary(): array
+    {
+        return ['total_gst' => 0.0, 'taxable_total' => 0.0, 'rate_summary' => [], 'details' => []];
+    }
+
+    private function appendGstSummaryLine(array &$summary, ?string $rateFilter, float $rate, float $taxable, float $cgst, float $sgst, float $igst, array $detail): void
+    {
+        $gst = isset($detail['fallback_gst'])
+            ? (float) $detail['fallback_gst']
+            : $cgst + $sgst + $igst;
+        unset($detail['fallback_gst']);
+
+        if ($rateFilter !== null && abs($rate - (float) $rateFilter) > 0.001) {
+            return;
+        }
+        if ($gst <= 0 && $taxable <= 0) {
+            return;
+        }
+
+        $rateKey = number_format($rate, 2, '.', '');
+        $summary['total_gst'] += $gst;
+        $summary['taxable_total'] += $taxable;
+        $summary['rate_summary'][$rateKey] ??= [
+            'rate' => (float) $rateKey,
+            'taxable' => 0.0,
+            'gst' => 0.0,
+            'cgst' => 0.0,
+            'sgst' => 0.0,
+            'igst' => 0.0,
+            'count' => 0,
+        ];
+        $summary['rate_summary'][$rateKey]['taxable'] += $taxable;
+        $summary['rate_summary'][$rateKey]['gst'] += $gst;
+        $summary['rate_summary'][$rateKey]['cgst'] += $cgst;
+        $summary['rate_summary'][$rateKey]['sgst'] += $sgst;
+        $summary['rate_summary'][$rateKey]['igst'] += $igst;
+        $summary['rate_summary'][$rateKey]['count']++;
+        $summary['details'][] = array_merge($detail, [
+            'gst_rate' => $rate,
+            'taxable_amount' => round($taxable, 2),
+            'cgst_amount' => round($cgst, 2),
+            'sgst_amount' => round($sgst, 2),
+            'igst_amount' => round($igst, 2),
+            'gst_amount' => round($gst, 2),
+        ]);
+    }
+
+    private function documentGstRate(Invoice|PurchaseBill $document): float
+    {
+        $gstRate = (float) ($document->gst_percentage ?? 0);
+        if ($gstRate > 0) {
+            return $gstRate;
+        }
+
+        $igstRate = (float) ($document->igst_percentage ?? 0);
+
+        return $igstRate > 0
+            ? $igstRate
+            : (float) (($document->cgst_percentage ?? 0) + ($document->sgst_percentage ?? 0));
+    }
+
+    private function documentGstAmount(Invoice|PurchaseBill $document): float
+    {
+        $gst = (float) ($document->total_gst ?? 0);
+        if ($gst <= 0) {
+            $gst = (float) ($document->cgst_amount ?? 0)
+                + (float) ($document->sgst_amount ?? 0)
+                + (float) ($document->igst_amount ?? 0);
+        }
+        if ($gst <= 0) {
+            $gst = (float) ($document->tax ?? 0);
+        }
+
+        return $gst;
     }
 }

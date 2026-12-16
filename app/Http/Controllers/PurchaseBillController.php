@@ -594,7 +594,7 @@ class PurchaseBillController extends Controller
         }
     }
 
-    private function buildPurchaseComputation(array $validated, array $items, Vendor $vendor): array
+    private function buildPurchaseComputation(array $validated, array $items, Vendor $vendor, bool $useRateSnapshots = false): array
     {
         $this->validatePurchaseBillItemsHsn($items);
         $this->syncItemMasterHsnCodes($items);
@@ -634,21 +634,29 @@ class PurchaseBillController extends Controller
 
             $unit = $this->resolveItemUnit($itemMaster, isset($row['unit_id']) ? (int) $row['unit_id'] : null);
             $master = $itemMaster->gstMaster;
-            $classification = $row['gst_classification']
-                ?? $itemMaster->gst_classification
-                ?? ($master?->classification)
-                ?? GstCalculationService::TAXABLE;
+            $classification = $useRateSnapshots
+                ? ($row['gst_classification'] ?? GstCalculationService::TAXABLE)
+                : ($master?->classification ?? $itemMaster->gst_classification ?? GstCalculationService::TAXABLE);
 
             $lineInput = [
                 'quantity' => $row['quantity'] ?? 0,
                 'unit_rate' => $row['unit_price'] ?? 0,
                 'discount_percentage' => $row['discount_percentage'] ?? 0,
                 'gst_classification' => $classification,
-                'gst_percentage' => $master?->gst_percentage ?? $itemMaster->gst_percentage,
-                'gst_master_id' => $row['gst_master_id'] ?? $itemMaster->gst_master_id,
+                'gst_percentage' => $useRateSnapshots
+                    ? ($row['gst_percentage'] ?? $row['gst_rate'] ?? 0)
+                    : ($master?->gst_percentage ?? $itemMaster->gst_percentage),
+                'gst_master_id' => $useRateSnapshots
+                    ? $itemMaster->gst_master_id
+                    : ($master?->id ?? $itemMaster->gst_master_id),
+                'gst_rate_snapshot' => $useRateSnapshots,
             ];
 
-            if ($master) {
+            if ($useRateSnapshots) {
+                $lineInput['cgst_percentage'] = $row['cgst_rate'] ?? 0;
+                $lineInput['sgst_percentage'] = $row['sgst_rate'] ?? 0;
+                $lineInput['igst_percentage'] = $row['igst_rate'] ?? 0;
+            } elseif ($master) {
                 $lineInput['cgst_percentage'] = $master->cgst_percentage;
                 $lineInput['sgst_percentage'] = $master->sgst_percentage;
                 $lineInput['igst_percentage'] = $master->igst_percentage;
@@ -968,6 +976,12 @@ class PurchaseBillController extends Controller
                 'unit_price' => (float) $line->unit_price,
                 'discount_percentage' => (float) $line->discount_percentage,
                 'discount_amount' => $scale((float) $line->discount_amount),
+                'gst_classification' => $line->gst_classification,
+                'gst_percentage' => $line->gst_rate ?? $line->gst_percentage,
+                'gst_rate' => $line->gst_rate ?? $line->gst_percentage,
+                'cgst_rate' => $line->cgst_rate,
+                'sgst_rate' => $line->sgst_rate,
+                'igst_rate' => $line->igst_rate,
             ];
 
             $lineMeta[] = [
@@ -997,7 +1011,8 @@ class PurchaseBillController extends Controller
                     'notes' => $validated['notes'] ?? null,
                 ],
                 $itemsPayload,
-                $purchaseBill->vendor
+                $purchaseBill->vendor,
+                true
             );
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['gst_rule' => $e->getMessage()]);

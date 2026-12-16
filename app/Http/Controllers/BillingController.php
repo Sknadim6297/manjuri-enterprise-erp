@@ -705,6 +705,7 @@ class BillingController extends Controller
 				'cgst_percentage' => $line->cgst_rate,
 				'sgst_percentage' => $line->sgst_rate,
 				'igst_percentage' => $line->igst_rate,
+				'gst_rate_snapshot' => true,
 			];
 
 			$lineMeta[] = [

@@ -7,6 +7,7 @@ use App\Models\GstMaster;
 use App\Models\Item;
 use App\Models\Stock;
 use App\Models\Unit;
+use App\Services\GstCalculationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class ItemController extends Controller
         $query = Item::with([
             'category:id,name,discount_percentage',
             'primaryUnit:id,name,allows_decimal',
-            'gstMaster:id,tax_name,classification,gst_percentage',
+            'gstMaster:id,tax_name,classification,gst_percentage,igst_percentage',
         ])->orderBy('created_at', 'desc');
 
         if ($request->filled('search')) {
@@ -273,7 +274,7 @@ class ItemController extends Controller
             $nameRules[] = Rule::unique('items', 'name');
         }
 
-        return $request->validate([
+        $validated = $request->validate([
             'name' => $nameRules,
             'category_id' => 'required|exists:categories,id',
             'hsn_code' => 'nullable|string|max:32',
@@ -283,7 +284,7 @@ class ItemController extends Controller
             'primary_unit_id' => 'required|exists:units,id',
             'secondary_unit_id' => 'nullable|exists:units,id|different:primary_unit_id',
             'conversion_factor' => 'nullable|numeric|min:0.0001',
-            'gst_master_id' => 'nullable|exists:gst_masters,id',
+            'gst_master_id' => 'required|exists:gst_masters,id',
             'gst_classification' => ['nullable', Rule::in(GstMaster::CLASSIFICATIONS)],
             'gst_percentage' => 'nullable|numeric|min:0|max:100',
             'purchase_rate' => 'nullable|numeric|min:0',
@@ -296,6 +297,16 @@ class ItemController extends Controller
         ], [
             'name.unique' => 'This product already exists. Please use a different product name.',
         ]);
+
+        $gstMaster = GstMaster::find($validated['gst_master_id']);
+        $rateErrors = app(GstCalculationService::class)->validateMasterRates($gstMaster->classification, $gstMaster->toArray());
+        if ($rateErrors !== []) {
+            throw ValidationException::withMessages([
+                'gst_master_id' => 'The selected GST Master has incomplete or inconsistent rates. Correct it in GST Master before assigning it.',
+            ]);
+        }
+
+        return $validated;
     }
 
     private function assertCategoryUnits(array $validated): void
@@ -356,7 +367,8 @@ class ItemController extends Controller
         $gstPercentage = $validated['gst_percentage'] ?? null;
 
         if ($gstMaster) {
-            $gstPercentage = $gstMaster->gst_percentage;
+            $zeroTax = in_array($gstMaster->classification, ['exempted', 'exempt', 'nil_rated', 'non_gst'], true);
+            $gstPercentage = $zeroTax ? 0 : ($gstMaster->igst_percentage ?: $gstMaster->gst_percentage);
             $validated['gst_classification'] = $gstMaster->classification;
         }
 

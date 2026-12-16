@@ -86,7 +86,7 @@ export default function Index({     items, filters }) {
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">HSN</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Unit Type</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Default Discount %</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">GST %</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">GST Master / Rate</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Status</th>
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Actions</th>
                             </tr>
@@ -101,7 +101,14 @@ export default function Index({     items, filters }) {
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{item.hsn_code || '-'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{item.unit_type}</td>
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{parseFloat(item.default_discount_percentage || 0).toFixed(2)}%</td>
-                                        <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{item.gst_percentage}%</td>
+                                        <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                                            <span className="block">{item.gstMaster?.tax_name || 'Unassigned'}</span>
+                                            <span className="text-xs text-gray-500">
+                                                {item.gstMaster
+                                                    ? `${['exempted', 'exempt', 'nil_rated', 'non_gst'].includes(item.gstMaster.classification) ? item.gstMaster.classification.replaceAll('_', ' ') : `${Number(item.gstMaster.igst_percentage ?? item.gstMaster.gst_percentage ?? item.gst_percentage ?? 0)}% GST`}`
+                                                    : `${item.gst_percentage || 0}%`}
+                                            </span>
+                                        </td>
                                         <td className="px-6 py-4 text-sm">
                                             <span className={`inline-flex px-2 py-1 rounded-full text-xs font-semibold ${
                                                 item.is_active

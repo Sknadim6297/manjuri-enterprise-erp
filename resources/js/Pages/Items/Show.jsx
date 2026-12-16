@@ -54,8 +54,15 @@ export default function Show({ item }) {
                                 </div>
 
                                 <div>
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">GST Percentage</p>
-                                    <p className="text-lg font-medium text-gray-900 dark:text-white">{item.gst_percentage}%</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">GST Master / Applicable Rate</p>
+                                    <p className="text-lg font-medium text-gray-900 dark:text-white">{item.gstMaster?.tax_name || 'Unassigned'}</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                                        {item.gstMaster
+                                            ? ['exempted', 'exempt', 'nil_rated', 'non_gst'].includes(item.gstMaster.classification)
+                                                ? item.gstMaster.classification.replaceAll('_', ' ')
+                                                : `${Number(item.gstMaster.igst_percentage ?? item.gstMaster.gst_percentage ?? item.gst_percentage ?? 0)}% GST`
+                                            : `${item.gst_percentage || 0}%`}
+                                    </p>
                                 </div>
 
                                 <div>

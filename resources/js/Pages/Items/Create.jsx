@@ -4,6 +4,13 @@ import SidebarLayout from '@/Layouts/SidebarLayout';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
 
+function gstMasterLabel(master) {
+    const zeroTax = ['exempted', 'exempt', 'nil_rated', 'non_gst'].includes(master.classification);
+    const rate = Number(master.igst_percentage ?? master.gst_percentage ?? 0);
+    const classification = master.classification.replaceAll('_', ' ');
+    return `${master.tax_name} - ${zeroTax ? classification : `${rate}% GST`}`;
+}
+
 export default function Create({ categories = [], gstMasters = [], flash }) {
     const { data, setData, post, processing, errors } = useForm({
         category_id: '',
@@ -30,6 +37,7 @@ export default function Create({ categories = [], gstMasters = [], flash }) {
         [categories, data.category_id]
     );
     const availableUnits = selectedCategory?.units || [];
+    const selectedGstMaster = gstMasters.find((master) => String(master.id) === String(data.gst_master_id));
 
     useEffect(() => {
         if (flash?.success) window.showSuccess?.(flash.success);
@@ -239,22 +247,22 @@ export default function Create({ categories = [], gstMasters = [], flash }) {
                         )}
 
                         <div>
-                            <label className="block text-sm font-medium mb-2">GST Master</label>
+                            <label className="block text-sm font-medium mb-2">GST Master *</label>
                             <select
                                 value={data.gst_master_id}
                                 onChange={(e) => onGstMasterChange(e.target.value)}
                                 className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                                required
                             >
-                                <option value="">Select GST classification</option>
+                                <option value="">Select GST Master</option>
                                 {gstMasters.map((g) => (
                                     <option key={g.id} value={g.id}>
-                                        {g.tax_name} ({g.classification})
+                                        {gstMasterLabel(g)}
                                     </option>
                                 ))}
                             </select>
-                            {data.gst_classification && (
-                                <p className="text-xs text-gray-500 mt-1">Classification: {data.gst_classification}</p>
-                            )}
+                            {errors.gst_master_id && <p className="text-red-600 text-sm mt-1">{errors.gst_master_id}</p>}
+                            {selectedGstMaster && <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{gstMasterLabel(selectedGstMaster)}</p>}
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

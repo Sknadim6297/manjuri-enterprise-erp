@@ -54,6 +54,47 @@ class GstCalculationService
         ], true);
     }
 
+    /**
+     * @param  array<string, mixed>  $rates
+     * @return array<string, string>
+     */
+    public function validateMasterRates(string $classification, array $rates): array
+    {
+        if (! $this->requiresPositiveGstRate($classification)) {
+            return [];
+        }
+
+        $errors = [];
+        foreach (['cgst_percentage', 'sgst_percentage', 'igst_percentage'] as $field) {
+            if (! array_key_exists($field, $rates) || $rates[$field] === null || $rates[$field] === '') {
+                $errors[$field] = 'This GST rate is required for a taxable GST Master.';
+                continue;
+            }
+
+            if (! is_numeric($rates[$field]) || ! is_finite((float) $rates[$field]) || (float) $rates[$field] < 0 || (float) $rates[$field] > 100) {
+                $errors[$field] = 'Enter a valid GST rate between 0 and 100.';
+            }
+        }
+
+        if ($errors !== []) {
+            return $errors;
+        }
+
+        $cgst = (float) $rates['cgst_percentage'];
+        $sgst = (float) $rates['sgst_percentage'];
+        $igst = (float) $rates['igst_percentage'];
+
+        if ($igst <= 0) {
+            $errors['igst_percentage'] = 'Taxable products must have a positive configured GST rate.';
+        }
+
+        if (abs(($cgst + $sgst) - $igst) > 0.001) {
+            $errors['igst_percentage'] = 'IGST must equal CGST plus SGST.';
+        }
+
+        return $errors;
+    }
+
     protected ?\App\Models\BillingCompany $billingCompany = null;
 
     public function useBillingCompany(?\App\Models\BillingCompany $company): static
@@ -156,6 +197,14 @@ class GstCalculationService
 
         $taxable = $this->money($gross - $discountAmount, 2);
         $classification = $this->normalizeClassification($line['gst_classification'] ?? self::TAXABLE);
+        $master = null;
+        if (empty($line['gst_rate_snapshot']) && ! empty($line['gst_master_id'])) {
+            $master = GstMaster::query()->find($line['gst_master_id']);
+            if (! $master) {
+                throw new InvalidArgumentException('GST Master not found for this product. Assign a valid GST Master in Product Master.');
+            }
+            $classification = $this->normalizeClassification($master->classification);
+        }
 
         $cgstRate = 0.0;
         $sgstRate = 0.0;
@@ -168,7 +217,7 @@ class GstCalculationService
         if ($this->isZeroRated($classification)) {
             $gstRate = 0.0;
         } else {
-            $rates = $this->resolveRates($line, $classification);
+            $rates = $this->resolveRates($line, $classification, $master);
             $gstRate = $rates['gst_percentage'];
 
             if ($supplyType === 'intra') {
@@ -178,9 +227,9 @@ class GstCalculationService
                     $cgstRate = $this->money($gstRate / 2, 3);
                     $sgstRate = $this->money($gstRate - $cgstRate, 3);
                 }
-                if ($cgstRate <= 0 || $sgstRate <= 0) {
+                if (($cgstRate + $sgstRate) <= 0) {
                     throw new InvalidArgumentException(
-                        'Incomplete GST Master for taxable intra-state line: configure CGST and SGST (or a positive GST %) on the product GST Master.'
+                        'Incomplete GST Master for taxable intra-state line: configure positive combined CGST and SGST rates on the product GST Master.'
                     );
                 }
                 $cgst = $this->money($taxable * $cgstRate / 100, 2);
@@ -286,7 +335,7 @@ class GstCalculationService
      * @param  array<string, mixed>  $line
      * @return array{gst_percentage:float,cgst_percentage:float,sgst_percentage:float,igst_percentage:float}
      */
-    protected function resolveRates(array $line, string $classification): array
+    protected function resolveRates(array $line, string $classification, ?GstMaster $master = null): array
     {
         $gst = array_key_exists('gst_percentage', $line) && $line['gst_percentage'] !== null && $line['gst_percentage'] !== ''
             ? (float) $line['gst_percentage']
@@ -301,8 +350,7 @@ class GstCalculationService
             ? (float) $line['igst_percentage']
             : null;
 
-        $master = null;
-        if (! empty($line['gst_master_id'])) {
+        if (! $master && empty($line['gst_rate_snapshot']) && ! empty($line['gst_master_id'])) {
             $master = GstMaster::query()->find($line['gst_master_id']);
             if (! $master) {
                 throw new InvalidArgumentException('GST Master not found for this product. Assign a valid GST Master in Product Master.');
@@ -310,11 +358,15 @@ class GstCalculationService
         }
 
         // Prefer GST Master rates when linked — avoids stale 0% on item rows.
-        if ($master) {
+        if ($master && empty($line['gst_rate_snapshot'])) {
             $gst = (float) $master->gst_percentage;
             $cgst = (float) $master->cgst_percentage;
             $sgst = (float) $master->sgst_percentage;
             $igst = (float) $master->igst_percentage;
+        }
+
+        if (($gst === null || $gst <= 0) && ($igst ?? 0) > 0) {
+            $gst = $igst;
         }
 
         if ($gst === null) {

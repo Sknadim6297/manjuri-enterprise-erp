@@ -62,6 +62,7 @@ export default function Index({ gstMasters, flash, filters, classifications = []
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">CGST%</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">SGST%</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">IGST%</th>
+                                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Configuration</th>
                                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
                             </tr>
@@ -75,6 +76,11 @@ export default function Index({ gstMasters, flash, filters, classifications = []
                                     <td className="px-4 py-3 text-sm">{row.cgst_percentage}</td>
                                     <td className="px-4 py-3 text-sm">{row.sgst_percentage}</td>
                                     <td className="px-4 py-3 text-sm">{row.igst_percentage}</td>
+                                    <td className="px-4 py-3 text-sm">
+                                        {row.configuration_valid
+                                            ? <span className="text-green-700 dark:text-green-300">Valid</span>
+                                            : <span className="text-amber-700 dark:text-amber-300">Needs correction</span>}
+                                    </td>
                                     <td className="px-4 py-3 text-sm">
                                         <button
                                             onClick={() => router.patch(route('gst-masters.toggle-status', row.id))}

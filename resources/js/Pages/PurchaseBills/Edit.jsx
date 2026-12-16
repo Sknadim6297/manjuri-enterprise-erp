@@ -14,11 +14,21 @@ const round2 = (n) => Math.round((parseFloat(n) || 0) * 100) / 100;
 
 const resolveItemRates = (item) => {
     const master = item?.gst_master || item?.gstMaster || null;
-    const classification = normalizeClassification(item?.gst_classification || master?.classification || 'taxable');
-    let gstPercentage = parseFloat(master?.gst_percentage ?? item?.gst_percentage ?? 0) || 0;
+    const classification = normalizeClassification(master?.classification || item?.gst_classification || 'taxable');
     let cgst = parseFloat(master?.cgst_percentage ?? 0) || 0;
     let sgst = parseFloat(master?.sgst_percentage ?? 0) || 0;
     let igst = parseFloat(master?.igst_percentage ?? 0) || 0;
+    let gstPercentage = master
+        ? (igst > 0 ? igst : parseFloat(master.gst_percentage ?? 0) || 0)
+        : parseFloat(item?.gst_percentage ?? 0) || 0;
+    if (isZeroRatedClassification(classification)) {
+        gstPercentage = 0;
+        cgst = 0;
+        sgst = 0;
+        igst = 0;
+    } else if (gstPercentage <= 0) {
+        gstPercentage = igst > 0 ? igst : cgst + sgst;
+    }
     if (gstPercentage > 0 && cgst <= 0 && sgst <= 0) {
         cgst = round2(gstPercentage / 2);
         sgst = round2(gstPercentage - cgst);
