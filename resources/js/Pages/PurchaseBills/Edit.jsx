@@ -14,13 +14,18 @@ const round2 = (n) => Math.round((parseFloat(n) || 0) * 100) / 100;
 
 const resolveItemRates = (item) => {
     const master = item?.gst_master || item?.gstMaster || null;
-    const classification = normalizeClassification(master?.classification || item?.gst_classification || 'taxable');
-    let cgst = parseFloat(master?.cgst_percentage ?? 0) || 0;
-    let sgst = parseFloat(master?.sgst_percentage ?? 0) || 0;
-    let igst = parseFloat(master?.igst_percentage ?? 0) || 0;
-    let gstPercentage = master
-        ? (igst > 0 ? igst : parseFloat(master.gst_percentage ?? 0) || 0)
-        : parseFloat(item?.gst_percentage ?? 0) || 0;
+    const snapshot = !!item?.gst_rate_snapshot;
+    const classification = normalizeClassification(snapshot
+        ? (item?.gst_classification || master?.classification || 'taxable')
+        : (master?.classification || item?.gst_classification || 'taxable'));
+    let cgst = snapshot ? (parseFloat(item?.cgst_rate ?? 0) || 0) : (parseFloat(master?.cgst_percentage ?? 0) || 0);
+    let sgst = snapshot ? (parseFloat(item?.sgst_rate ?? 0) || 0) : (parseFloat(master?.sgst_percentage ?? 0) || 0);
+    let igst = snapshot ? (parseFloat(item?.igst_rate ?? 0) || 0) : (parseFloat(master?.igst_percentage ?? 0) || 0);
+    let gstPercentage = snapshot
+        ? (parseFloat(item?.gst_percentage ?? item?.gst_rate ?? 0) || 0)
+        : (master
+            ? (igst > 0 ? igst : parseFloat(master.gst_percentage ?? 0) || 0)
+            : parseFloat(item?.gst_percentage ?? 0) || 0);
     if (isZeroRatedClassification(classification)) {
         gstPercentage = 0;
         cgst = 0;
@@ -85,7 +90,7 @@ const calcLineFromItem = (row, supplyType) => {
     };
 };
 
-export default function Edit({ purchaseBill, vendors, items: allItems = [], flash, companyStateCode = '', companyState = '' }) {
+export default function Edit({ purchaseBill, lineItems = [], vendors, items: allItems = [], flash, companyStateCode = '', companyState = '' }) {
     const getItemLabel = (item) => `${item.item_code} - ${item.name}`;
     const getItemSearchText = (item) => `${item.item_code} ${item.name} ${item.default_unit_price ?? ''} ${item.unit_price ?? ''}`.toLowerCase();
     const formatCurrency = (value) => `Rs. ${parseFloat(value || 0).toFixed(2)}`;
@@ -110,6 +115,9 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
         return matchedItem?.category_id ? String(matchedItem.category_id) : '';
     };
 
+    const savedItems = lineItems.length ? lineItems : (purchaseBill.items || []);
+    const dateInputValue = (value) => value ? String(value).slice(0, 10) : '';
+
     const categoryOptions = useMemo(() => {
         const categoryMap = new Map();
         liveItems.forEach((item) => {
@@ -124,30 +132,55 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
         return Array.from(categoryMap.values()).sort((a, b) => a.name.localeCompare(b.name));
     }, [liveItems]);
 
-    const { data, setData, put, processing, errors } = useForm({
-        po_date: purchaseBill.po_date || new Date().toISOString().split('T')[0],
+    const { data, setData, transform, post, processing, errors } = useForm({
+        po_date: dateInputValue(purchaseBill.po_date) || new Date().toISOString().split('T')[0],
         inv_cha_no: purchaseBill.inv_cha_no || '',
+        supplier_invoice_number: purchaseBill.supplier_invoice_number || '',
+        supplier_invoice_date: dateInputValue(purchaseBill.supplier_invoice_date),
         status: purchaseBill.status || 'draft',
         vendor_id: purchaseBill.vendor_id || '',
         vendor_address: purchaseBill.vendor_address || '',
+        vendor_gstin: purchaseBill.vendor_gstin || purchaseBill.vendor?.gst_number || '',
+        vendor_state: purchaseBill.vendor_state || purchaseBill.vendor?.state || '',
+        vendor_state_code: purchaseBill.vendor_state_code || purchaseBill.vendor?.state_code || '',
+        place_of_supply: purchaseBill.place_of_supply || '',
+        place_of_supply_code: purchaseBill.place_of_supply_code || '',
         deliver_address: purchaseBill.deliver_address || '',
-        expected_delivery: purchaseBill.expected_delivery || '',
+        expected_delivery: dateInputValue(purchaseBill.expected_delivery),
         attachments: [],
-        items: (purchaseBill.items || []).length
-            ? (purchaseBill.items || []).map((item) => ({
-                category_id: item.item_id ? getCategoryIdByItemId(item.item_id) : '',
-                item_id: item.item_id ? String(item.item_id) : '',
-                item_search: item.item_id ? getItemLabelById(item.item_id) : '',
-                item_picker_open: !item.item_id,
-                hsn_code: item.hsn_code || '',
-                quantity: String(item.quantity ?? '0'),
-                unit_price: String(item.unit_price ?? '0'),
-                discount_percentage: String(item.discount_percentage ?? '0'),
-                net_rate: parseFloat(item.net_rate ?? 0),
-                amount: parseFloat(item.amount ?? 0),
-                gst_percentage: parseFloat(item.gst_percentage ?? 0),
-            }))
-            : [{ category_id: '', item_id: '', item_search: '', item_picker_open: true, hsn_code: '', quantity: '0', unit_price: '0', discount_percentage: '0', net_rate: 0, amount: 0, gst_percentage: 0 }],
+        remove_attachment_paths: '[]',
+        items: savedItems.length
+            ? savedItems.map((item) => {
+                const itemId = item.item_id ? String(item.item_id) : '';
+                const gstRate = Number(item.gst_rate > 0 ? item.gst_rate : item.gst_percentage || 0);
+                const hasSnapshot = item.gst_rate_snapshot ?? (
+                    !!item.gst_classification || gstRate > 0 || Number(item.cgst_rate || 0) > 0
+                    || Number(item.sgst_rate || 0) > 0 || Number(item.igst_rate || 0) > 0
+                );
+                return {
+                    line_id: item.line_id || item.purchase_bill_item_id || '',
+                    category_id: item.category_id ? String(item.category_id) : (itemId ? getCategoryIdByItemId(itemId) : ''),
+                    item_id: itemId,
+                    item_search: itemId ? getItemLabelById(itemId) : (item.product_name || ''),
+                    item_picker_open: !itemId,
+                    unit_id: item.unit_id || '',
+                    unit_name: item.unit_name || '',
+                    hsn_code: item.hsn_code || '',
+                    quantity: String(item.quantity ?? '0'),
+                    unit_price: String(item.unit_price ?? '0'),
+                    discount_percentage: String(item.discount_percentage ?? '0'),
+                    net_rate: parseFloat(item.net_rate ?? 0),
+                    amount: parseFloat(item.amount ?? item.total ?? 0),
+                    gst_percentage: gstRate,
+                    gst_classification: item.gst_classification || '',
+                    gst_master_id: item.gst_master_id || '',
+                    gst_rate_snapshot: !!hasSnapshot,
+                    cgst_rate: Number(item.cgst_rate || 0),
+                    sgst_rate: Number(item.sgst_rate || 0),
+                    igst_rate: Number(item.igst_rate || 0),
+                };
+            })
+            : [{ category_id: '', item_id: '', item_search: '', item_picker_open: true, hsn_code: '', quantity: '0', unit_price: '0', discount_percentage: '0', net_rate: 0, amount: 0, gst_percentage: 0, gst_rate_snapshot: false }],
         subtotal: String(purchaseBill.subtotal ?? '0'),
         delivery_charges: String(purchaseBill.delivery_charges ?? '0'),
         gst_type: purchaseBill.gst_type || 'intra',
@@ -163,9 +196,13 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
         terms: purchaseBill.terms || '',
         notes: purchaseBill.notes || '',
         reference: purchaseBill.reference || '',
+        itc_eligible: !!purchaseBill.itc_eligible,
+        is_gst_document: purchaseBill.is_gst_document !== false,
+        tcs_amount: String(purchaseBill.tcs_amount ?? '0'),
     });
 
     const [fileList, setFileList] = useState([]);
+    const [removedAttachmentPaths, setRemovedAttachmentPaths] = useState([]);
 
     const statusOptions = [
         { value: 'draft', label: 'Draft' },
@@ -237,9 +274,12 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                     const nextRow = { ...row };
                     const latestCategoryId = latest.category_id ? String(latest.category_id) : '';
                     const latestSearch = getItemLabel(latest);
-                    const latestHsn = latest.hsn_code || '';
-                    const latestGst = parseFloat(latest.gst_percentage || 0);
-                    const latestUnitPrice = String(latest.default_unit_price ?? latest.unit_price ?? 0);
+                    const preserveSnapshot = !!nextRow.gst_rate_snapshot;
+                    const latestHsn = preserveSnapshot ? nextRow.hsn_code : (latest.hsn_code || '');
+                    const latestGst = preserveSnapshot ? parseFloat(nextRow.gst_percentage || 0) : parseFloat(latest.gst_percentage || 0);
+                    const latestUnitPrice = preserveSnapshot
+                        ? String(nextRow.unit_price ?? 0)
+                        : String(latest.default_unit_price ?? latest.unit_price ?? 0);
 
                     if (nextRow.category_id !== latestCategoryId) {
                         nextRow.category_id = latestCategoryId;
@@ -311,11 +351,16 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
     }, [flash]);
 
     const handleVendorChange = (vendorId) => {
-        const vendor = vendors.find((v) => v.id === parseInt(vendorId, 10));
+        const vendor = vendors.find((v) => String(v.id) === String(vendorId));
         setData((prev) => ({
             ...prev,
             vendor_id: vendorId,
             vendor_address: vendor ? vendor.address || '' : '',
+            vendor_gstin: vendor ? vendor.gst_number || '' : '',
+            vendor_state: vendor ? vendor.state || '' : '',
+            vendor_state_code: vendor ? normalizeStateCode(vendor.state_code, vendor.state) || vendor.state_code || '' : '',
+            place_of_supply: vendor ? vendor.state || '' : '',
+            place_of_supply_code: vendor ? normalizeStateCode(vendor.state_code, vendor.state) || vendor.state_code || '' : '',
         }));
     };
 
@@ -325,10 +370,21 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
         setData('attachments', files);
     };
 
+    const removeExistingAttachment = (path) => {
+        if (!path) return;
+        setRemovedAttachmentPaths((current) => {
+            const next = current.includes(path)
+                ? current.filter((item) => item !== path)
+                : [...current, path];
+            setData('remove_attachment_paths', JSON.stringify(next));
+            return next;
+        });
+    };
+
     const addItem = () => {
         setData('items', [
             ...data.items,
-            { category_id: '', item_id: '', item_search: '', item_picker_open: true, hsn_code: '', quantity: '0', unit_price: '0', discount_percentage: '0', net_rate: 0, amount: 0, gst_percentage: 0 },
+            { category_id: '', item_id: '', item_search: '', item_picker_open: true, hsn_code: '', quantity: '0', unit_price: '0', discount_percentage: '0', net_rate: 0, amount: 0, gst_percentage: 0, gst_rate_snapshot: false },
         ]);
     };
 
@@ -349,12 +405,23 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                 newItems[index].item_picker_open = false;
                 newItems[index].hsn_code = selected.hsn_code || '';
                 newItems[index].gst_percentage = parseFloat(selected.gst_percentage || 0);
+                newItems[index].gst_classification = selected.gst_master?.classification || selected.gst_classification || 'taxable';
+                newItems[index].gst_master_id = selected.gst_master_id || '';
+                newItems[index].gst_rate_snapshot = false;
+                newItems[index].cgst_rate = 0;
+                newItems[index].sgst_rate = 0;
+                newItems[index].igst_rate = 0;
+                newItems[index].unit_id = selected.primary_unit_id ? String(selected.primary_unit_id) : '';
+                newItems[index].unit_name = selected.unit_type || '';
                 newItems[index].unit_price = String(selected.default_unit_price || 0);
             } else {
                 newItems[index].item_search = '';
                 newItems[index].item_picker_open = true;
                 newItems[index].hsn_code = '';
                 newItems[index].gst_percentage = 0;
+                newItems[index].gst_classification = '';
+                newItems[index].gst_master_id = '';
+                newItems[index].gst_rate_snapshot = false;
                 newItems[index].unit_price = '0';
             }
         }
@@ -365,6 +432,9 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
             newItems[index].item_picker_open = true;
             newItems[index].hsn_code = '';
             newItems[index].gst_percentage = 0;
+            newItems[index].gst_classification = '';
+            newItems[index].gst_master_id = '';
+            newItems[index].gst_rate_snapshot = false;
             newItems[index].unit_price = '0';
         }
 
@@ -377,19 +447,20 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
         const deliveryCharges = parseFloat(data.delivery_charges) || 0;
         const supply = resolveSupplyType(
             companyStateCode,
-            purchaseBill.vendor_state_code || purchaseBill.vendor?.state_code,
+            data.vendor_state_code || purchaseBill.vendor_state_code || purchaseBill.vendor?.state_code,
             companyState,
-            purchaseBill.vendor_state || purchaseBill.vendor?.state
+            data.vendor_state || purchaseBill.vendor_state || purchaseBill.vendor?.state
         );
         const supplyType = supply.supplyType === 'unknown' ? (data.gst_type || 'intra') : supply.supplyType;
         const pricedItems = data.items.map((row) => {
             const catalog = liveItems.find((itm) => String(itm.id) === String(row.item_id));
+            const snapshot = !!row.gst_rate_snapshot;
             return calcLineFromItem({
                 ...row,
-                gst_master: row.gst_master || catalog?.gst_master || catalog?.gstMaster,
-                gst_classification: row.gst_classification || catalog?.gst_classification,
-                gst_master_id: row.gst_master_id || catalog?.gst_master_id,
-                gst_percentage: catalog?.gst_master?.gst_percentage ?? catalog?.gst_percentage ?? row.gst_percentage,
+                gst_master: snapshot ? null : (row.gst_master || catalog?.gst_master || catalog?.gstMaster),
+                gst_classification: snapshot ? row.gst_classification : (row.gst_classification || catalog?.gst_classification),
+                gst_master_id: snapshot ? row.gst_master_id : (row.gst_master_id || catalog?.gst_master_id),
+                gst_percentage: snapshot ? row.gst_percentage : (catalog?.gst_master?.igst_percentage ?? catalog?.gst_master?.gst_percentage ?? catalog?.gst_percentage ?? row.gst_percentage),
             }, supplyType);
         });
         const taxableSum = round2(pricedItems.reduce((sum, item) => sum + (parseFloat(item.taxable_amount) || 0), 0));
@@ -461,20 +532,37 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
         }
 
         const submitData = {
+            _method: 'PUT',
             po_date: data.po_date,
             inv_cha_no: data.inv_cha_no || '',
+            supplier_invoice_number: data.supplier_invoice_number || '',
+            supplier_invoice_date: data.supplier_invoice_date || '',
             status: data.status || 'draft',
             vendor_id: data.vendor_id,
             vendor_address: data.vendor_address,
+            vendor_gstin: data.vendor_gstin || '',
+            vendor_state: data.vendor_state || '',
+            vendor_state_code: data.vendor_state_code || '',
+            place_of_supply: data.place_of_supply || data.vendor_state || '',
+            place_of_supply_code: data.place_of_supply_code || data.vendor_state_code || '',
             deliver_address: data.deliver_address,
             expected_delivery: data.expected_delivery || '',
+            remove_attachment_paths: JSON.stringify(removedAttachmentPaths),
             items: data.items.map((item) => ({
+                line_id: item.line_id || null,
                 item_id: item.item_id,
+                unit_id: item.unit_id || null,
                 hsn_code: (item.hsn_code || '').trim(),
                 quantity: parseFloat(item.quantity) || 0,
                 unit_price: parseFloat(item.unit_price) || 0,
                 discount_percentage: parseFloat(item.discount_percentage) || 0,
                 gst_percentage: parseFloat(item.gst_percentage) || 0,
+                gst_classification: item.gst_classification || '',
+                gst_master_id: item.gst_master_id || null,
+                gst_rate_snapshot: !!item.gst_rate_snapshot,
+                cgst_rate: parseFloat(item.cgst_rate) || 0,
+                sgst_rate: parseFloat(item.sgst_rate) || 0,
+                igst_rate: parseFloat(item.igst_rate) || 0,
             })),
             subtotal: parseFloat(data.subtotal) || 0,
             delivery_charges: parseFloat(data.delivery_charges) || 0,
@@ -482,53 +570,43 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
             cgst_percentage: parseFloat(data.cgst_percentage) || 0,
             sgst_percentage: parseFloat(data.sgst_percentage) || 0,
             igst_percentage: parseFloat(data.igst_percentage) || 0,
+            cgst_amount: parseFloat(data.cgst_amount) || 0,
+            sgst_amount: parseFloat(data.sgst_amount) || 0,
+            igst_amount: parseFloat(data.igst_amount) || 0,
+            itc_eligible: !!data.itc_eligible,
+            is_gst_document: !!data.is_gst_document,
             tcs_percentage: parseFloat(data.tcs_percentage) || 0,
+            tcs_amount: parseFloat(data.tcs_amount) || 0,
             round_off: parseFloat(data.round_off) || 0,
             gross_amount: parseFloat(data.gross_amount) || 0,
             discount: parseFloat(data.discount) || 0,
             total: parseFloat(data.total) || 0,
             net_amount: parseFloat(data.net_amount) || 0,
-            cgst_amount: parseFloat(data.cgst_amount) || 0,
-            sgst_amount: parseFloat(data.sgst_amount) || 0,
-            igst_amount: parseFloat(data.igst_amount) || 0,
-            tcs_amount: parseFloat(data.tcs_amount) || 0,
             terms: data.terms || '',
             notes: data.notes || '',
             reference: data.reference || '',
         };
 
-        if (data.attachments && data.attachments.length > 0) {
-            const formData = new FormData();
-            Object.keys(submitData).forEach((key) => {
-                if (key === 'items') {
-                    formData.append(key, JSON.stringify(submitData[key]));
-                } else {
-                    formData.append(key, submitData[key]);
-                }
-            });
-            formData.append('_method', 'PUT');
-            data.attachments.forEach((file, index) => {
-                formData.append(`attachments[${index}]`, file);
-            });
+        transform(() => submitData);
 
-            router.post(route('purchase-bills.update', purchaseBill.id), formData, {
+        if (data.attachments && data.attachments.length > 0) {
+            post(route('purchase-bills.update', purchaseBill.id), {
                 forceFormData: true,
                 preserveScroll: false,
                 onError: (formErrors) => {
                     Object.keys(formErrors).forEach((key) => window.showError?.(formErrors[key]));
                 },
+                onSuccess: () => window.showSuccess?.('Purchase bill updated successfully.'),
             });
             return;
         }
 
-        put(route('purchase-bills.update', purchaseBill.id), {
-            ...submitData,
-            items: JSON.stringify(submitData.items),
-        }, {
+        post(route('purchase-bills.update', purchaseBill.id), {
             preserveScroll: false,
             onError: (formErrors) => {
                 Object.keys(formErrors).forEach((key) => window.showError?.(formErrors[key]));
             },
+            onSuccess: () => window.showSuccess?.('Purchase bill updated successfully.'),
         });
     };
 
@@ -606,8 +684,39 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                                 </div>
 
                                 <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Supplier Invoice No.</label>
+                                    <input type="text" value={data.supplier_invoice_number} onChange={(e) => setData('supplier_invoice_number', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    {errors.supplier_invoice_number && <div className="text-red-500 text-sm mt-1">{errors.supplier_invoice_number}</div>}
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Supplier Invoice Date</label>
+                                    <input type="date" value={data.supplier_invoice_date} onChange={(e) => setData('supplier_invoice_date', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    {errors.supplier_invoice_date && <div className="text-red-500 text-sm mt-1">{errors.supplier_invoice_date}</div>}
+                                </div>
+
+                                <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vendor Address *</label>
                                     <textarea value={data.vendor_address} onChange={(e) => setData('vendor_address', e.target.value)} rows={2} readOnly className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
+                                    {errors.vendor_address && <div className="text-red-500 text-sm mt-1">{errors.vendor_address}</div>}
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vendor GSTIN</label>
+                                    <input type="text" value={data.vendor_gstin} onChange={(e) => setData('vendor_gstin', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    {errors.vendor_gstin && <div className="text-red-500 text-sm mt-1">{errors.vendor_gstin}</div>}
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vendor State</label>
+                                    <input type="text" value={data.vendor_state} onChange={(e) => setData('vendor_state', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    {errors.vendor_state && <div className="text-red-500 text-sm mt-1">{errors.vendor_state}</div>}
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vendor State Code</label>
+                                    <input type="text" maxLength={4} value={data.vendor_state_code} onChange={(e) => setData('vendor_state_code', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    {errors.vendor_state_code && <div className="text-red-500 text-sm mt-1">{errors.vendor_state_code}</div>}
                                 </div>
 
                                 <div>
@@ -619,6 +728,7 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Expected Delivery Date</label>
                                     <input type="date" value={data.expected_delivery} onChange={(e) => setData('expected_delivery', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                    {errors.expected_delivery && <div className="text-red-500 text-sm mt-1">{errors.expected_delivery}</div>}
                                 </div>
                             </div>
 
@@ -631,6 +741,26 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                                         <span className="text-xs text-gray-500 dark:text-gray-500 mt-1">PDF, DOC, XLS, JPG, PNG up to 10MB each</span>
                                     </label>
                                 </div>
+                                {(purchaseBill.attachments || []).length > 0 && (
+                                    <div className="mt-3">
+                                        <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Existing Attachments</p>
+                                        <ul className="space-y-2 text-sm">
+                                            {(purchaseBill.attachments || []).map((attachment, index) => {
+                                                const isRemoved = removedAttachmentPaths.includes(attachment.path);
+                                                return (
+                                                    <li key={`${attachment.path || attachment.name}-${index}`} className="flex items-center justify-between gap-3 rounded border border-gray-200 dark:border-gray-700 px-3 py-2">
+                                                        <a href={attachment.path ? `/storage/${attachment.path}` : '#'} target="_blank" rel="noreferrer" className={`truncate text-primary-600 ${isRemoved ? 'line-through opacity-50' : ''}`}>
+                                                            {attachment.name || 'Attachment'}
+                                                        </a>
+                                                        <button type="button" onClick={() => removeExistingAttachment(attachment.path)} className="text-xs text-red-600 hover:text-red-800">
+                                                            {isRemoved ? 'Restore' : 'Remove'}
+                                                        </button>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    </div>
+                                )}
                                 {fileList.length > 0 && (
                                     <ul className="mt-2 text-sm text-gray-600 dark:text-gray-400">
                                         {fileList.map((file, index) => (
@@ -792,6 +922,14 @@ export default function Edit({ purchaseBill, vendors, items: allItems = [], flas
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Total</label>
                                     <input type="text" value={formatCurrency(data.total)} readOnly className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white font-semibold" />
                                 </div>
+                                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                    <input type="checkbox" checked={data.itc_eligible} onChange={(e) => setData('itc_eligible', e.target.checked)} />
+                                    Eligible for ITC
+                                </label>
+                                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                    <input type="checkbox" checked={data.is_gst_document} onChange={(e) => setData('is_gst_document', e.target.checked)} />
+                                    GST Purchase Document
+                                </label>
                             </div>
                         </div>
 

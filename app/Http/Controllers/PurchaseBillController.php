@@ -174,18 +174,9 @@ class PurchaseBillController extends Controller
      */
     public function store(Request $request)
     {
-        // Handle items field - convert array to JSON string if needed for FormData submissions
-        $requestData = $request->all();
-        if (isset($requestData['items']) && is_array($requestData['items'])) {
-            $requestData['items'] = json_encode($requestData['items']);
-            $request->merge($requestData);
-        }
-        
+        $this->normalizePurchaseBillItems($request);
         $validated = $request->validate($this->purchaseBillValidationRules());
-
-        $items = is_array($validated['items'])
-            ? $validated['items']
-            : json_decode($validated['items'], true);
+        $items = $validated['items'];
 
         $vendor = Vendor::findOrFail($validated['vendor_id']);
         $this->validateSupplierInvoiceUnique(
@@ -208,6 +199,7 @@ class PurchaseBillController extends Controller
         DB::beginTransaction();
         
         try {
+            $this->syncItemMasterHsnCodes($items);
             // Generate PO number
             $lastPO = PurchaseBill::latest('id')->first();
             $poNumber = 'PO-' . str_pad(($lastPO ? $lastPO->id + 1 : 1), 6, '0', STR_PAD_LEFT);
@@ -295,9 +287,19 @@ class PurchaseBillController extends Controller
      */
     public function edit(string $id)
     {
-        $purchaseBill = PurchaseBill::with(['vendor'])->findOrFail($id);
+        $purchaseBill = PurchaseBill::with(['vendor', 'purchaseBillItems'])->findOrFail($id);
         $vendors = Vendor::select('id', 'name', 'address', 'gst_number', 'state', 'state_code')->orderBy('name')->get();
-        $items = Item::active()
+        $existingItemIds = $purchaseBill->purchaseBillItems->pluck('item_id')->filter()->unique()->values();
+        if ($existingItemIds->isEmpty()) {
+            $existingItemIds = collect($purchaseBill->items ?? [])->pluck('item_id')->filter()->unique()->values();
+        }
+        $items = Item::query()
+            ->where(function ($query) use ($existingItemIds) {
+                $query->where('is_active', true);
+                if ($existingItemIds->isNotEmpty()) {
+                    $query->orWhereIn('id', $existingItemIds);
+                }
+            })
             ->with([
                 'category:id,name',
                 'gstMaster:id,tax_name,classification,gst_percentage,cgst_percentage,sgst_percentage,igst_percentage,is_active',
@@ -307,8 +309,31 @@ class PurchaseBillController extends Controller
                 'default_unit_price', 'default_discount_percentage', 'gst_percentage', 'gst_master_id', 'gst_classification',
             ]);
 
+        $lineItems = $purchaseBill->purchaseBillItems->map(function (PurchaseBillItem $line) {
+            $gstRate = (float) $line->gst_rate > 0
+                ? (float) $line->gst_rate
+                : (float) $line->gst_percentage;
+            $hasGstSnapshot = $line->gst_classification !== null
+                || $gstRate > 0
+                || (float) $line->cgst_rate > 0
+                || (float) $line->sgst_rate > 0
+                || (float) $line->igst_rate > 0;
+
+            return array_merge($line->toArray(), [
+                'line_id' => $line->id,
+                'gst_percentage' => $gstRate,
+                'gst_rate_snapshot' => $hasGstSnapshot,
+            ]);
+        })->values();
+
+        $billData = $purchaseBill->toArray();
+        foreach (['po_date', 'supplier_invoice_date', 'expected_delivery'] as $dateField) {
+            $billData[$dateField] = $purchaseBill->{$dateField}?->format('Y-m-d') ?? '';
+        }
+
         return Inertia::render('PurchaseBills/Edit', [
-            'purchaseBill' => $purchaseBill,
+            'purchaseBill' => $billData,
+            'lineItems' => $lineItems,
             'vendors' => $vendors,
             'items' => $items,
             'companyStateCode' => $this->gstCalculationService->companyStateCode(),
@@ -321,103 +346,111 @@ class PurchaseBillController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $purchaseBill = PurchaseBill::findOrFail($id);
-
+        $this->normalizePurchaseBillItems($request);
         $validated = $request->validate($this->purchaseBillValidationRules(true));
-
-        $items = is_array($validated['items'])
-            ? $validated['items']
-            : json_decode($validated['items'], true);
-
-        $vendor = Vendor::findOrFail($validated['vendor_id']);
-        $this->validateSupplierInvoiceUnique(
-            (int) $validated['vendor_id'],
-            $validated['supplier_invoice_number'] ?? null,
-            $purchaseBill->id
-        );
+        $items = $validated['items'];
+        $newAttachmentPaths = [];
+        $removedAttachmentPaths = [];
 
         try {
-            $computed = $this->buildPurchaseComputation($validated, $items, $vendor);
-        } catch (InvalidArgumentException $e) {
-            throw ValidationException::withMessages([
-                'items' => $e->getMessage(),
-                'gst_rule' => $e->getMessage(),
-            ]);
-        }
-
-        $items = $computed['items'];
-        $billPayload = $computed['payload'];
-        $oldStatus = $purchaseBill->status;
-        $newStatus = $validated['status'] ?? $oldStatus;
-
-        if ($newStatus === 'cancelled' && $oldStatus !== 'cancelled') {
-            $billPayload['cancelled_at'] = now();
-        } elseif ($newStatus !== 'cancelled') {
-            $billPayload['cancelled_at'] = null;
-        }
-
-        DB::beginTransaction();
-
-        try {
-            $purchaseBill->update(array_merge($billPayload, [
-                'po_date' => $validated['po_date'],
-                'vendor_id' => $validated['vendor_id'],
-                'vendor_address' => $validated['vendor_address'],
-                'deliver_address' => $validated['deliver_address'],
-                'expected_delivery' => $validated['expected_delivery'],
-                'items' => $items,
-                'terms' => $validated['terms'],
-                'notes' => $validated['notes'],
-                'reference' => $validated['reference'],
-                'status' => $newStatus,
-                'updated_by' => Auth::id(),
-            ]));
-
-            $purchaseBill->purchaseBillItems()->delete();
-            $this->persistPurchaseBillItems($purchaseBill, $computed['line_records']);
-
-            // Handle new file attachments
-            if ($request->hasFile('attachments')) {
-                $existingAttachments = $purchaseBill->attachments ?? [];
-                $newAttachments = [];
-                
-                foreach ($request->file('attachments') as $index => $file) {
-                    if ($file && $file->isValid()) {
-                        $filename = time() . '_' . $index . '_' . $file->getClientOriginalName();
-                        $path = $file->storeAs('purchase-bills', $filename, 'public');
-                        $newAttachments[] = [
-                            'name' => $file->getClientOriginalName(),
-                            'path' => $path,
-                            'size' => $file->getSize(),
-                            'type' => $file->getClientMimeType()
-                        ];
-                    }
+            $purchaseBill = DB::transaction(function () use ($request, $id, $validated, $items, &$newAttachmentPaths, &$removedAttachmentPaths) {
+                $purchaseBill = PurchaseBill::with('purchaseBillItems')->lockForUpdate()->findOrFail($id);
+                $lineIds = $purchaseBill->purchaseBillItems->pluck('id');
+                if ($lineIds->isNotEmpty() && PurchaseReturnItem::whereIn('purchase_bill_item_id', $lineIds)->exists()) {
+                    throw ValidationException::withMessages([
+                        'items' => 'This bill has recorded purchase returns. Edit is blocked to preserve debit-note quantities and financial references.',
+                    ]);
                 }
-                
-                $allAttachments = array_merge($existingAttachments, $newAttachments);
-                $purchaseBill->update(['attachments' => $allAttachments]);
+
+                $vendor = Vendor::findOrFail($validated['vendor_id']);
+                $this->validateSupplierInvoiceUnique(
+                    (int) $validated['vendor_id'],
+                    $validated['supplier_invoice_number'] ?? null,
+                    $purchaseBill->id
+                );
+
+                $computed = $this->buildPurchaseComputation($validated, $items, $vendor);
+                $oldInventoryLines = $this->purchaseBillInventoryLines($purchaseBill);
+                $oldStatus = $purchaseBill->status;
+                $newStatus = $validated['status'] ?? $oldStatus;
+                $billPayload = $computed['payload'];
+                $billPayload['cancelled_at'] = $newStatus === 'cancelled'
+                    ? ($oldStatus === 'cancelled' ? $purchaseBill->cancelled_at : now())
+                    : null;
+
+                $existingAttachments = $purchaseBill->attachments ?? [];
+                $removePaths = json_decode($validated['remove_attachment_paths'] ?? '[]', true) ?: [];
+                $keptAttachments = array_values(array_filter($existingAttachments, function ($attachment) use ($removePaths, &$removedAttachmentPaths) {
+                    $remove = isset($attachment['path']) && in_array($attachment['path'], $removePaths, true);
+                    if ($remove) {
+                        $removedAttachmentPaths[] = $attachment['path'];
+                    }
+
+                    return ! $remove;
+                }));
+                $newAttachments = [];
+                foreach ($request->file('attachments', []) as $index => $file) {
+                    if (! $file || ! $file->isValid()) {
+                        continue;
+                    }
+                    $filename = uniqid('purchase_', true).'_'.$index.'.'.$file->getClientOriginalExtension();
+                    $path = $file->storeAs('purchase-bills', $filename, 'public');
+                    $newAttachmentPaths[] = $path;
+                    $newAttachments[] = [
+                        'name' => $file->getClientOriginalName(),
+                        'path' => $path,
+                        'size' => $file->getSize(),
+                        'type' => $file->getClientMimeType(),
+                    ];
+                }
+
+                $this->syncItemMasterHsnCodes($items);
+                $purchaseBill->update(array_merge($billPayload, [
+                    'po_date' => $validated['po_date'],
+                    'vendor_id' => $validated['vendor_id'],
+                    'vendor_address' => $validated['vendor_address'],
+                    'deliver_address' => $validated['deliver_address'],
+                    'expected_delivery' => $validated['expected_delivery'] ?? null,
+                    'items' => $computed['items'],
+                    'terms' => $validated['terms'] ?? null,
+                    'notes' => $validated['notes'] ?? null,
+                    'reference' => $validated['reference'] ?? null,
+                    'status' => $newStatus,
+                    'attachments' => array_merge($keptAttachments, $newAttachments),
+                    'updated_by' => Auth::id(),
+                ]));
+
+                $this->syncPurchaseBillItems($purchaseBill, $computed['line_records'], $items);
+                $this->syncPurchaseInventory($purchaseBill, $computed['inventory_lines'], $oldStatus, $newStatus, $oldInventoryLines);
+
+                return $purchaseBill;
+            });
+
+            foreach ($removedAttachmentPaths as $path) {
+                Storage::disk('public')->delete($path);
             }
-
-            $this->syncPurchaseInventory($purchaseBill, $computed['inventory_lines'], $oldStatus, $newStatus);
-
-            DB::commit();
 
             $redirect = redirect()->route('purchase-bills.show', $purchaseBill->id)
                 ->with('success', 'Purchase bill updated successfully.');
 
-            if (! empty($billPayload['supplier_tax_mismatch'])) {
+            if (! empty($purchaseBill->supplier_tax_mismatch)) {
                 $redirect->with('warning', 'Supplier GST totals differ from calculated GST by more than ₹0.05. Review this purchase.');
             }
 
             return $redirect;
-
-        } catch (\Exception $e) {
-            DB::rollback();
-
+        } catch (\Throwable $e) {
+            foreach ($newAttachmentPaths as $path) {
+                Storage::disk('public')->delete($path);
+            }
             if ($e instanceof ValidationException) {
                 throw $e;
             }
-
+            if ($e instanceof InvalidArgumentException) {
+                throw ValidationException::withMessages([
+                    'items' => $e->getMessage(),
+                    'gst_rule' => $e->getMessage(),
+                ]);
+            }
             return back()->withErrors(['error' => 'Failed to update purchase bill: '.$e->getMessage()]);
         }
     }
@@ -470,7 +503,18 @@ class PurchaseBillController extends Controller
             'place_of_supply_code' => 'nullable|string|max:4',
             'deliver_address' => 'required|string|max:500',
             'expected_delivery' => 'nullable|date',
-            'items' => 'required',
+            'items' => 'required|array|min:1',
+            'items.*.line_id' => 'nullable|integer',
+            'items.*.item_id' => 'required|integer|exists:items,id',
+            'items.*.quantity' => 'required|numeric|gt:0',
+            'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.discount_percentage' => 'nullable|numeric|min:0|max:100',
+            'items.*.gst_percentage' => 'nullable|numeric|min:0|max:100',
+            'items.*.gst_classification' => 'nullable|string|max:32',
+            'items.*.gst_rate_snapshot' => 'nullable|boolean',
+            'items.*.cgst_rate' => 'nullable|numeric|min:0|max:100',
+            'items.*.sgst_rate' => 'nullable|numeric|min:0|max:100',
+            'items.*.igst_rate' => 'nullable|numeric|min:0|max:100',
             'subtotal' => 'required|numeric|min:0',
             'delivery_charges' => 'nullable|numeric|min:0',
             'gst_type' => 'nullable|in:intra,inter',
@@ -492,7 +536,9 @@ class PurchaseBillController extends Controller
             'terms' => 'nullable|string|max:1000',
             'notes' => 'nullable|string|max:1000',
             'reference' => 'nullable|string|max:255',
+            'attachments' => 'nullable|array',
             'attachments.*' => 'nullable|file|max:10240',
+            'remove_attachment_paths' => 'nullable|string',
         ];
 
         if ($includeStatus) {
@@ -502,6 +548,22 @@ class PurchaseBillController extends Controller
         }
 
         return $rules;
+    }
+
+    private function normalizePurchaseBillItems(Request $request): void
+    {
+        $items = $request->input('items');
+        if (is_string($items)) {
+            $decoded = json_decode($items, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                $items = $decoded;
+            }
+        }
+
+        if (is_array($items)) {
+            $items = array_values(array_filter($items, fn ($item) => is_array($item) && ! empty($item['item_id'])));
+            $request->merge(['items' => $items]);
+        }
     }
 
     private function validatePurchaseBillGst(array $data): array
@@ -597,7 +659,6 @@ class PurchaseBillController extends Controller
     private function buildPurchaseComputation(array $validated, array $items, Vendor $vendor, bool $useRateSnapshots = false): array
     {
         $this->validatePurchaseBillItemsHsn($items);
-        $this->syncItemMasterHsnCodes($items);
 
         $vendorGstin = trim((string) ($validated['vendor_gstin'] ?? $vendor->gst_number ?? ''));
         $vendorState = trim((string) ($validated['vendor_state'] ?? $vendor->state ?? ''));
@@ -634,7 +695,8 @@ class PurchaseBillController extends Controller
 
             $unit = $this->resolveItemUnit($itemMaster, isset($row['unit_id']) ? (int) $row['unit_id'] : null);
             $master = $itemMaster->gstMaster;
-            $classification = $useRateSnapshots
+            $lineUsesSnapshot = $useRateSnapshots || filter_var($row['gst_rate_snapshot'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $classification = $lineUsesSnapshot
                 ? ($row['gst_classification'] ?? GstCalculationService::TAXABLE)
                 : ($master?->classification ?? $itemMaster->gst_classification ?? GstCalculationService::TAXABLE);
 
@@ -643,16 +705,16 @@ class PurchaseBillController extends Controller
                 'unit_rate' => $row['unit_price'] ?? 0,
                 'discount_percentage' => $row['discount_percentage'] ?? 0,
                 'gst_classification' => $classification,
-                'gst_percentage' => $useRateSnapshots
+                'gst_percentage' => $lineUsesSnapshot
                     ? ($row['gst_percentage'] ?? $row['gst_rate'] ?? 0)
                     : ($master?->gst_percentage ?? $itemMaster->gst_percentage),
-                'gst_master_id' => $useRateSnapshots
-                    ? $itemMaster->gst_master_id
+                'gst_master_id' => $lineUsesSnapshot
+                    ? ($row['gst_master_id'] ?? $itemMaster->gst_master_id)
                     : ($master?->id ?? $itemMaster->gst_master_id),
-                'gst_rate_snapshot' => $useRateSnapshots,
+                'gst_rate_snapshot' => $lineUsesSnapshot,
             ];
 
-            if ($useRateSnapshots) {
+            if ($lineUsesSnapshot) {
                 $lineInput['cgst_percentage'] = $row['cgst_rate'] ?? 0;
                 $lineInput['sgst_percentage'] = $row['sgst_rate'] ?? 0;
                 $lineInput['igst_percentage'] = $row['igst_rate'] ?? 0;
@@ -812,45 +874,118 @@ class PurchaseBillController extends Controller
         }
     }
 
+    private function syncPurchaseBillItems(PurchaseBill $purchaseBill, array $lineRecords, array $submittedItems): void
+    {
+        $existing = $purchaseBill->purchaseBillItems()->lockForUpdate()->get()->keyBy('id');
+        $retained = [];
+
+        foreach ($lineRecords as $record) {
+            $lineIndex = (int) ($record['line_index'] ?? 0);
+            $submitted = $submittedItems[$lineIndex] ?? [];
+            $lineId = (int) ($submitted['line_id'] ?? 0);
+            unset($record['line_index']);
+
+            if ($lineId > 0) {
+                $line = $existing->get($lineId);
+                if (! $line) {
+                    throw ValidationException::withMessages([
+                        "items.{$lineIndex}.line_id" => 'This purchase line does not belong to the bill being edited.',
+                    ]);
+                }
+                $line->update($record);
+                $retained[] = $lineId;
+                continue;
+            }
+
+            $purchaseBill->purchaseBillItems()->create($record);
+        }
+
+        $removeIds = $existing->keys()->diff($retained);
+        if ($removeIds->isNotEmpty()) {
+            $purchaseBill->purchaseBillItems()->whereIn('id', $removeIds)->delete();
+        }
+    }
+
     private function inventoryAppliesForStatus(?string $status): bool
     {
         return in_array($status, ['received', 'completed'], true);
     }
 
-    private function syncPurchaseInventory(PurchaseBill $purchaseBill, array $inventoryLines, ?string $oldStatus, string $newStatus): void
+    private function purchaseBillInventoryLines(PurchaseBill $purchaseBill): array
     {
+        $lines = $purchaseBill->purchaseBillItems;
+        if ($lines->isEmpty()) {
+            $lines = collect($purchaseBill->items ?? []);
+        }
+
+        $inventoryLines = [];
+        foreach ($lines as $line) {
+            $itemId = (int) data_get($line, 'item_id', 0);
+            $item = $itemId > 0 ? Item::with('category')->find($itemId) : null;
+            if (! $item) {
+                continue;
+            }
+            $unitId = (int) data_get($line, 'unit_id', 0);
+            $unit = $this->resolveItemUnit($item, $unitId > 0 ? $unitId : null);
+            $inventoryLines[] = [
+                'item' => $item,
+                'unit' => $unit,
+                'quantity' => (float) data_get($line, 'quantity', 0),
+                'unit_cost' => (float) data_get($line, 'unit_price', 0),
+            ];
+        }
+
+        return $inventoryLines;
+    }
+
+    private function syncPurchaseInventory(
+        PurchaseBill $purchaseBill,
+        array $inventoryLines,
+        ?string $oldStatus,
+        string $newStatus,
+        array $oldInventoryLines = []
+    ): void {
         $wasApplied = $this->inventoryAppliesForStatus($oldStatus);
         $shouldApply = $this->inventoryAppliesForStatus($newStatus);
+        $oldQuantities = $this->aggregateInventoryLines($wasApplied ? $oldInventoryLines : []);
+        $newQuantities = $this->aggregateInventoryLines($shouldApply ? $inventoryLines : []);
 
-        if ($wasApplied || $shouldApply || $newStatus === 'cancelled') {
-            $this->inventoryService->reverseReferenceMovements(
-                'purchase_bill',
-                (int) $purchaseBill->id,
-                $newStatus === 'cancelled' ? 'purchase cancelled' : 'purchase updated'
-            );
-        }
-
-        if (! $shouldApply || $newStatus === 'cancelled') {
-            return;
-        }
-
-        foreach ($inventoryLines as $line) {
-            if ($line['quantity'] <= 0) {
+        foreach (array_unique(array_merge(array_keys($oldQuantities), array_keys($newQuantities))) as $key) {
+            $oldLine = $oldQuantities[$key] ?? null;
+            $newLine = $newQuantities[$key] ?? null;
+            $line = $newLine ?? $oldLine;
+            $delta = round(($newLine['quantity'] ?? 0) - ($oldLine['quantity'] ?? 0), 3);
+            if (abs($delta) < 0.0001) {
                 continue;
             }
 
             $this->inventoryService->applyMovement(
                 $line['item'],
                 $line['unit'],
-                $line['quantity'],
-                'in',
+                $delta,
+                $delta > 0 ? 'in' : 'out',
                 'purchase_bill',
                 (int) $purchaseBill->id,
-                'From Purchase Bill: '.$purchaseBill->po_number,
+                'Purchase Bill edit adjustment: '.$purchaseBill->po_number,
                 false,
-                $line['unit_cost']
+                $delta > 0 ? (float) $line['unit_cost'] : null
             );
         }
+    }
+
+    private function aggregateInventoryLines(array $lines): array
+    {
+        $aggregated = [];
+        foreach ($lines as $line) {
+            $key = $line['item']->id.':'.$line['unit']->id;
+            if (! isset($aggregated[$key])) {
+                $aggregated[$key] = $line;
+                $aggregated[$key]['quantity'] = 0.0;
+            }
+            $aggregated[$key]['quantity'] += (float) $line['quantity'];
+        }
+
+        return $aggregated;
     }
 
     private function resolveItemUnit(Item $item, ?int $unitId): Unit
