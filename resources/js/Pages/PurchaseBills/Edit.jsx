@@ -152,6 +152,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
         items: savedItems.length
             ? savedItems.map((item) => {
                 const itemId = item.item_id ? String(item.item_id) : '';
+                const catalogItem = itemId ? allItems.find((catalog) => String(catalog.id) === itemId) : null;
                 const gstRate = Number(item.gst_rate > 0 ? item.gst_rate : item.gst_percentage || 0);
                 const hasSnapshot = item.gst_rate_snapshot ?? (
                     !!item.gst_classification || gstRate > 0 || Number(item.cgst_rate || 0) > 0
@@ -165,7 +166,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                     item_picker_open: !itemId,
                     unit_id: item.unit_id || '',
                     unit_name: item.unit_name || '',
-                    hsn_code: item.hsn_code || '',
+                    hsn_code: (item.hsn_code || item.hsn || catalogItem?.hsn_code || '').trim(),
                     quantity: String(item.quantity ?? '0'),
                     unit_price: String(item.unit_price ?? '0'),
                     discount_percentage: String(item.discount_percentage ?? '0'),
@@ -275,7 +276,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                     const latestCategoryId = latest.category_id ? String(latest.category_id) : '';
                     const latestSearch = getItemLabel(latest);
                     const preserveSnapshot = !!nextRow.gst_rate_snapshot;
-                    const latestHsn = preserveSnapshot ? nextRow.hsn_code : (latest.hsn_code || '');
+                    const latestHsn = (preserveSnapshot ? nextRow.hsn_code : latest.hsn_code) || latest.hsn_code || '';
                     const latestGst = preserveSnapshot ? parseFloat(nextRow.gst_percentage || 0) : parseFloat(latest.gst_percentage || 0);
                     const latestUnitPrice = preserveSnapshot
                         ? String(nextRow.unit_price ?? 0)
@@ -525,7 +526,14 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
             return;
         }
 
-        const hasMissingHsn = data.items.some((item) => item.item_id && !(item.hsn_code || '').trim());
+        const resolvedItems = data.items.map((item) => {
+            const catalogItem = liveItems.find((catalog) => String(catalog.id) === String(item.item_id));
+            return {
+                ...item,
+                hsn_code: (item.hsn_code || catalogItem?.hsn_code || '').trim(),
+            };
+        });
+        const hasMissingHsn = resolvedItems.some((item) => item.item_id && !item.hsn_code);
         if (hasMissingHsn) {
             window.showError?.('HSN Code is required for this product.');
             return;
@@ -548,11 +556,11 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
             deliver_address: data.deliver_address,
             expected_delivery: data.expected_delivery || '',
             remove_attachment_paths: JSON.stringify(removedAttachmentPaths),
-            items: data.items.map((item) => ({
+            items: resolvedItems.map((item) => ({
                 line_id: item.line_id || null,
                 item_id: item.item_id,
                 unit_id: item.unit_id || null,
-                hsn_code: (item.hsn_code || '').trim(),
+                hsn_code: item.hsn_code,
                 quantity: parseFloat(item.quantity) || 0,
                 unit_price: parseFloat(item.unit_price) || 0,
                 discount_percentage: parseFloat(item.discount_percentage) || 0,
@@ -902,8 +910,8 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                             </div>
                         </div>
 
-                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">Summary</h2>
+                                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">Taxes &amp; Totals</h2>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                                 <div>
@@ -911,25 +919,69 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                                     <input type="text" value={formatCurrency(data.subtotal)} readOnly className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tax (%)</label>
-                                    <input type="number" value={data.gst_type === 'intra' ? (parseFloat(data.cgst_percentage || 0) + parseFloat(data.sgst_percentage || 0)) : parseFloat(data.igst_percentage || 0)} readOnly className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Delivery Charges</label>
+                                    <input type="number" value={data.delivery_charges} onChange={(e) => setData('delivery_charges', e.target.value)} min="0" step="0.01" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Discount</label>
                                     <input type="number" value={data.discount} onChange={(e) => setData('discount', e.target.value)} min="0" step="0.01" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Total</label>
-                                    <input type="text" value={formatCurrency(data.total)} readOnly className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white font-semibold" />
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Round Off</label>
+                                    <input type="number" value={data.round_off} onChange={(e) => setData('round_off', e.target.value)} step="0.01" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
                                 </div>
-                                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                                    <input type="checkbox" checked={data.itc_eligible} onChange={(e) => setData('itc_eligible', e.target.checked)} />
-                                    Eligible for ITC
-                                </label>
-                                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                                    <input type="checkbox" checked={data.is_gst_document} onChange={(e) => setData('is_gst_document', e.target.checked)} />
-                                    GST Purchase Document
-                                </label>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">GST Type (Auto)</label>
+                                    <select value={data.gst_type} readOnly className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white">
+                                        <option value="intra">INTRA (CGST+SGST)</option>
+                                        <option value="inter">INTER (IGST)</option>
+                                    </select>
+                                    <p className="text-xs text-gray-500 mt-1">Derived from company and vendor state codes.</p>
+                                </div>
+                                {data.gst_type === 'intra' ? (
+                                    <>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">CGST</label>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <input type="number" value={data.cgst_percentage} readOnly aria-label="CGST percentage" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
+                                                <input type="text" value={formatCurrency(data.cgst_amount)} readOnly aria-label="CGST amount" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">SGST</label>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <input type="number" value={data.sgst_percentage} readOnly aria-label="SGST percentage" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
+                                                <input type="text" value={formatCurrency(data.sgst_amount)} readOnly aria-label="SGST amount" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
+                                            </div>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">IGST</label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <input type="number" value={data.igst_percentage} readOnly aria-label="IGST percentage" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
+                                            <input type="text" value={formatCurrency(data.igst_amount)} readOnly aria-label="IGST amount" className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-600 text-gray-900 dark:text-white" />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-primary-50 dark:bg-primary-900/30 rounded-lg">
+                                <div>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">Total GST</p>
+                                    <p className="text-xl font-bold text-gray-900 dark:text-white">{formatCurrency((parseFloat(data.cgst_amount || 0) + parseFloat(data.sgst_amount || 0) + parseFloat(data.igst_amount || 0)))}</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">Grand Total</p>
+                                    <p className="text-2xl font-bold text-primary-600 dark:text-primary-400">{formatCurrency(data.total)}</p>
+                                </div>
+                                <div className="flex flex-col gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                    <label className="flex items-center gap-2"><input type="checkbox" checked={data.itc_eligible} onChange={(e) => setData('itc_eligible', e.target.checked)} />Eligible for ITC</label>
+                                    <label className="flex items-center gap-2"><input type="checkbox" checked={data.is_gst_document} onChange={(e) => setData('is_gst_document', e.target.checked)} />GST Purchase Document</label>
+                                </div>
                             </div>
                         </div>
 

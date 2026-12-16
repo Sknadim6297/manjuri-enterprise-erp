@@ -369,7 +369,7 @@ class PurchaseBillController extends Controller
                     $purchaseBill->id
                 );
 
-                $computed = $this->buildPurchaseComputation($validated, $items, $vendor);
+                $computed = $this->buildPurchaseComputation($validated, $items, $vendor, false, $purchaseBill);
                 $oldInventoryLines = $this->purchaseBillInventoryLines($purchaseBill);
                 $oldStatus = $purchaseBill->status;
                 $newStatus = $validated['status'] ?? $oldStatus;
@@ -404,7 +404,7 @@ class PurchaseBillController extends Controller
                     ];
                 }
 
-                $this->syncItemMasterHsnCodes($items);
+                $this->syncItemMasterHsnCodes($computed['items']);
                 $purchaseBill->update(array_merge($billPayload, [
                     'po_date' => $validated['po_date'],
                     'vendor_id' => $validated['vendor_id'],
@@ -656,9 +656,8 @@ class PurchaseBillController extends Controller
         }
     }
 
-    private function buildPurchaseComputation(array $validated, array $items, Vendor $vendor, bool $useRateSnapshots = false): array
+    private function buildPurchaseComputation(array $validated, array $items, Vendor $vendor, bool $useRateSnapshots = false, ?PurchaseBill $existingBill = null): array
     {
-        $this->validatePurchaseBillItemsHsn($items);
 
         $vendorGstin = trim((string) ($validated['vendor_gstin'] ?? $vendor->gst_number ?? ''));
         $vendorState = trim((string) ($validated['vendor_state'] ?? $vendor->state ?? ''));
@@ -695,6 +694,15 @@ class PurchaseBillController extends Controller
 
             $unit = $this->resolveItemUnit($itemMaster, isset($row['unit_id']) ? (int) $row['unit_id'] : null);
             $master = $itemMaster->gstMaster;
+
+            $effectiveHsn = $this->resolveEffectiveHsn($row, $itemMaster, $existingBill);
+            $row['hsn_code'] = $effectiveHsn;
+            $items[$index] = $row;
+            if ($effectiveHsn === '') {
+                throw ValidationException::withMessages([
+                    "items.{$index}.hsn_code" => 'HSN Code is required for this product.',
+                ]);
+            }
             $lineUsesSnapshot = $useRateSnapshots || filter_var($row['gst_rate_snapshot'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $classification = $lineUsesSnapshot
                 ? ($row['gst_classification'] ?? GstCalculationService::TAXABLE)
@@ -757,7 +765,7 @@ class PurchaseBillController extends Controller
                 'category_id' => $itemMaster->category_id,
                 'product_name' => $itemMaster->name,
                 'unit_name' => $unit->name,
-                'hsn_code' => $row['hsn_code'] ?? $itemMaster->hsn_code,
+                'hsn_code' => $effectiveHsn,
                 'quantity' => $calculated['quantity'],
                 'unit_price' => $calculated['unit_rate'],
                 'discount_percentage' => $calculated['discount_percentage'],
@@ -862,6 +870,28 @@ class PurchaseBillController extends Controller
                 'net_amount' => $netAmount,
             ],
         ];
+    }
+
+    private function resolveEffectiveHsn(array $row, Item $itemMaster, ?PurchaseBill $existingBill = null): string
+    {
+        $lineId = (int) ($row['line_id'] ?? 0);
+        if ($lineId > 0 && $existingBill) {
+            $savedLine = PurchaseBillItem::query()
+                ->where('id', $lineId)
+                ->where('purchase_bill_id', $existingBill->id)
+                ->first();
+            $savedHsn = trim((string) ($savedLine?->hsn_code ?? ''));
+            if ($savedHsn !== '') {
+                return $savedHsn;
+            }
+        }
+
+        $submittedHsn = trim((string) ($row['hsn_code'] ?? ''));
+        if ($submittedHsn !== '') {
+            return $submittedHsn;
+        }
+
+        return trim((string) ($itemMaster->hsn_code ?? ''));
     }
 
     private function persistPurchaseBillItems(PurchaseBill $purchaseBill, array $lineRecords): void

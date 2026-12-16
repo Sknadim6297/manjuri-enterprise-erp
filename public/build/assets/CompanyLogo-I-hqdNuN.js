@@ -1,0 +1,1 @@
+import{J as e,j as i}from"./app-DmQ3yX8G.js";function p({className:o="",alt:r="MANJURI ENTERPRISE",as:n="div"}){var t;const a=((t=e().props.companySettings)==null?void 0:t.company_name)||"MANJURI ENTERPRISE";return i.jsx(n,{className:`font-bold tracking-wide text-primary-800 dark:text-primary-200 ${o}`,"aria-label":r||a,title:a,children:a})}export{p as C};
