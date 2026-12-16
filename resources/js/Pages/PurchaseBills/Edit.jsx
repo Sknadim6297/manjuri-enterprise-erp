@@ -508,6 +508,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        if (processing) return;
 
         const hasValidItems = data.items.some((item) => item.item_id && parseFloat(item.quantity) > 0);
         if (!hasValidItems) {
@@ -604,7 +605,6 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                 onError: (formErrors) => {
                     Object.keys(formErrors).forEach((key) => window.showError?.(formErrors[key]));
                 },
-                onSuccess: () => window.showSuccess?.('Purchase bill updated successfully.'),
             });
             return;
         }
@@ -614,7 +614,6 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
             onError: (formErrors) => {
                 Object.keys(formErrors).forEach((key) => window.showError?.(formErrors[key]));
             },
-            onSuccess: () => window.showSuccess?.('Purchase bill updated successfully.'),
         });
     };
 
