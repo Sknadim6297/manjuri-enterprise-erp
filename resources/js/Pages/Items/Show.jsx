@@ -3,7 +3,7 @@ import SidebarLayout from '@/Layouts/SidebarLayout';
 import { ArrowLeftIcon, PencilIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
 
-export default function Show({ item }) {
+export default function Show({ item, stockAdjustments = [] }) {
     return (
         <SidebarLayout>
             <Head title={`Item - ${item.name}`} />
@@ -51,6 +51,15 @@ export default function Show({ item }) {
                                 <div>
                                     <p className="text-sm text-gray-600 dark:text-gray-400">Primary Unit</p>
                                     <p className="text-lg font-medium text-gray-900 dark:text-white">{item.unit_type}</p>
+                                </div>
+
+                                <div>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">Current Stock</p>
+                                    {(item.stocks || []).length ? item.stocks.map((stock) => (
+                                        <p key={stock.id} className="text-lg font-medium text-gray-900 dark:text-white">
+                                            {Number(stock.quantity_on_hand || 0).toLocaleString('en-IN')} {stock.unitRef?.name || stock.unit || item.unit_type}
+                                        </p>
+                                    )) : <p className="text-lg font-medium text-gray-900 dark:text-white">0 {item.unit_type}</p>}
                                 </div>
 
                                 <div>
@@ -102,6 +111,28 @@ export default function Show({ item }) {
                         )}
                     </div>
                 </div>
+
+                <section className="mt-6 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-6">
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Manual Stock Adjustment History</h2>
+                    {stockAdjustments.length ? (
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full text-sm">
+                                <thead><tr className="text-left text-gray-600 dark:text-gray-300"><th className="py-2 pr-4">Date</th><th className="py-2 pr-4">Previous</th><th className="py-2 pr-4">New</th><th className="py-2 pr-4">User</th><th className="py-2">Reason</th></tr></thead>
+                                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                    {stockAdjustments.map((adjustment) => (
+                                        <tr key={adjustment.id}>
+                                            <td className="py-2 pr-4">{adjustment.created_at ? new Date(adjustment.created_at).toLocaleString() : adjustment.adjustment_date}</td>
+                                            <td className="py-2 pr-4">{adjustment.previous_quantity ?? '-'} {adjustment.unit?.name || ''}</td>
+                                            <td className="py-2 pr-4">{adjustment.new_quantity ?? '-'} {adjustment.unit?.name || ''}</td>
+                                            <td className="py-2 pr-4">{adjustment.authorized_by?.name || 'System'}</td>
+                                            <td className="py-2">{adjustment.reason}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : <p className="text-sm text-gray-600 dark:text-gray-400">No manual stock adjustments recorded.</p>}
+                </section>
             </div>
         </SidebarLayout>
     );

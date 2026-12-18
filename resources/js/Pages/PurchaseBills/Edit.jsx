@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import SidebarLayout from '../../Layouts/SidebarLayout';
+import SearchableSelect from '@/Components/SearchableSelect';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
 import {
@@ -90,19 +91,14 @@ const calcLineFromItem = (row, supplyType) => {
     };
 };
 
-export default function Edit({ purchaseBill, lineItems = [], vendors, items: allItems = [], flash, companyStateCode = '', companyState = '' }) {
+export default function Edit({ purchaseBill, lineItems = [], vendors, categories = [], items: allItems = [], flash, companyStateCode = '', companyState = '' }) {
     const getItemLabel = (item) => `${item.item_code} - ${item.name}`;
-    const getItemSearchText = (item) => `${item.item_code} ${item.name} ${item.default_unit_price ?? ''} ${item.unit_price ?? ''}`.toLowerCase();
+    const getItemSearchText = (item) => `${item.item_code} ${item.name} ${item.hsn_code ?? ''} ${item.default_unit_price ?? ''} ${item.unit_price ?? ''}`.toLowerCase();
     const formatCurrency = (value) => `Rs. ${parseFloat(value || 0).toFixed(2)}`;
     const [liveItems, setLiveItems] = useState(allItems || []);
+    const [itemsLoading, setItemsLoading] = useState(false);
     const getFilteredItemsForRow = (row) => {
         let filteredItems = liveItems.filter((itm) => !row.category_id || String(itm.category_id) === String(row.category_id));
-        const searchTerm = (row.item_search || '').trim().toLowerCase();
-
-        if (searchTerm !== '') {
-            filteredItems = filteredItems.filter((itm) => getItemSearchText(itm).includes(searchTerm));
-        }
-
         return filteredItems;
     };
     const getItemLabelById = (id) => {
@@ -118,19 +114,10 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
     const savedItems = lineItems.length ? lineItems : (purchaseBill.items || []);
     const dateInputValue = (value) => value ? String(value).slice(0, 10) : '';
 
-    const categoryOptions = useMemo(() => {
-        const categoryMap = new Map();
-        liveItems.forEach((item) => {
-            if (item.category_id && item.category?.name) {
-                categoryMap.set(String(item.category_id), {
-                    id: String(item.category_id),
-                    name: item.category.name,
-                });
-            }
-        });
-
-        return Array.from(categoryMap.values()).sort((a, b) => a.name.localeCompare(b.name));
-    }, [liveItems]);
+    const categoryOptions = useMemo(
+        () => categories.map((category) => ({ value: String(category.id), label: category.name })),
+        [categories]
+    );
 
     const { data, setData, transform, post, processing, errors } = useForm({
         po_date: dateInputValue(purchaseBill.po_date) || new Date().toISOString().split('T')[0],
@@ -150,7 +137,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
         attachments: [],
         remove_attachment_paths: '[]',
         items: savedItems.length
-            ? savedItems.map((item) => {
+            ? savedItems.map((item, index) => {
                 const itemId = item.item_id ? String(item.item_id) : '';
                 const catalogItem = itemId ? allItems.find((catalog) => String(catalog.id) === itemId) : null;
                 const gstRate = Number(item.gst_rate > 0 ? item.gst_rate : item.gst_percentage || 0);
@@ -159,6 +146,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                     || Number(item.sgst_rate || 0) > 0 || Number(item.igst_rate || 0) > 0
                 );
                 return {
+                    _rowKey: `purchase-line-${item.line_id || item.purchase_bill_item_id || index}`,
                     line_id: item.line_id || item.purchase_bill_item_id || '',
                     category_id: item.category_id ? String(item.category_id) : (itemId ? getCategoryIdByItemId(itemId) : ''),
                     item_id: itemId,
@@ -181,7 +169,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                     igst_rate: Number(item.igst_rate || 0),
                 };
             })
-            : [{ category_id: '', item_id: '', item_search: '', item_picker_open: true, hsn_code: '', quantity: '0', unit_price: '0', discount_percentage: '0', net_rate: 0, amount: 0, gst_percentage: 0, gst_rate_snapshot: false }],
+            : [{ _rowKey: 'purchase-edit-0', category_id: '', item_id: '', item_search: '', item_picker_open: true, hsn_code: '', quantity: '0', unit_price: '0', discount_percentage: '0', net_rate: 0, amount: 0, gst_percentage: 0, gst_rate_snapshot: false }],
         subtotal: String(purchaseBill.subtotal ?? '0'),
         delivery_charges: String(purchaseBill.delivery_charges ?? '0'),
         gst_type: purchaseBill.gst_type || 'intra',
@@ -238,6 +226,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
     };
 
     const refreshItems = async () => {
+        setItemsLoading(true);
         try {
             const response = await fetch(`${route('items.active')}?t=${Date.now()}`, {
                 headers: {
@@ -255,7 +244,16 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                 return;
             }
 
-            setLiveItems(latestItems);
+            setLiveItems((previousItems) => {
+                const refreshed = new Map(latestItems.map((item) => [String(item.id), item]));
+                const selectedIds = new Set(data.items.map((row) => String(row.item_id)).filter(Boolean));
+                previousItems.forEach((item) => {
+                    if (selectedIds.has(String(item.id)) && !refreshed.has(String(item.id))) {
+                        refreshed.set(String(item.id), item);
+                    }
+                });
+                return Array.from(refreshed.values());
+            });
 
             setData((prev) => {
                 const latestMap = new Map();
@@ -280,7 +278,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                     const latestGst = preserveSnapshot ? parseFloat(nextRow.gst_percentage || 0) : parseFloat(latest.gst_percentage || 0);
                     const latestUnitPrice = preserveSnapshot
                         ? String(nextRow.unit_price ?? 0)
-                        : String(latest.default_unit_price ?? latest.unit_price ?? 0);
+                        : String(latest.purchase_rate ?? latest.unit_price ?? 0);
 
                     if (nextRow.category_id !== latestCategoryId) {
                         nextRow.category_id = latestCategoryId;
@@ -325,6 +323,8 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
             });
         } catch {
             // Skip toast noise for background refresh.
+        } finally {
+            setItemsLoading(false);
         }
     };
 
@@ -385,7 +385,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
     const addItem = () => {
         setData('items', [
             ...data.items,
-            { category_id: '', item_id: '', item_search: '', item_picker_open: true, hsn_code: '', quantity: '0', unit_price: '0', discount_percentage: '0', net_rate: 0, amount: 0, gst_percentage: 0, gst_rate_snapshot: false },
+            { _rowKey: `purchase-edit-${Date.now()}-${Math.random()}`, category_id: '', item_id: '', item_search: '', item_picker_open: true, hsn_code: '', quantity: '0', unit_price: '0', discount_percentage: '0', net_rate: 0, amount: 0, gst_percentage: 0, gst_rate_snapshot: false },
         ]);
     };
 
@@ -414,7 +414,7 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                 newItems[index].igst_rate = 0;
                 newItems[index].unit_id = selected.primary_unit_id ? String(selected.primary_unit_id) : '';
                 newItems[index].unit_name = selected.unit_type || '';
-                newItems[index].unit_price = String(selected.default_unit_price || 0);
+                newItems[index].unit_price = String(selected.purchase_rate ?? 0);
             } else {
                 newItems[index].item_search = '';
                 newItems[index].item_picker_open = true;
@@ -802,66 +802,36 @@ export default function Edit({ purchaseBill, lineItems = [], vendors, items: all
                                     </thead>
                                     <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                                         {data.items.map((item, index) => {
-                                            const selectedItem = itemMap.get(item.item_id);
-                                            const selectedItemLabel = selectedItem ? getItemLabel(selectedItem) : 'Selected item';
+                                            const productOptions = getFilteredItemsForRow(item).map((product) => ({
+                                                value: String(product.id),
+                                                label: getItemLabel(product),
+                                                searchText: getItemSearchText(product),
+                                            }));
+                                            const selectedItem = itemMap.get(String(item.item_id));
                                             return (
-                                                <tr key={index} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                                                <tr key={item._rowKey || index} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                                                     <td className="px-4 py-3 text-sm">{index + 1}</td>
                                                     <td className="px-4 py-3">
-                                                        <select
+                                                        <SearchableSelect
+                                                            options={categoryOptions}
                                                             value={item.category_id || ''}
-                                                            onChange={(e) => updateItem(index, 'category_id', e.target.value)}
+                                                            onChange={(value) => updateItem(index, 'category_id', value)}
+                                                            placeholder="Search category"
                                                             required
-                                                            className="w-56 px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
-                                                        >
-                                                            <option value="">Select Category</option>
-                                                            {categoryOptions.map((category) => (
-                                                                <option key={category.id} value={category.id}>{category.name}</option>
-                                                            ))}
-                                                        </select>
+                                                        />
                                                     </td>
                                                     <td className="px-4 py-3">
-                                                        {item.item_id && !item.item_picker_open ? (
-                                                            <div className="flex items-center justify-between gap-2 w-[26rem]">
-                                                                <p className="text-sm text-gray-900 dark:text-white truncate font-medium">
-                                                                    {item.item_search || selectedItemLabel}
-                                                                </p>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => {
-                                                                        updateItem(index, 'item_picker_open', true);
-                                                                        void refreshItems();
-                                                                    }}
-                                                                    className="text-xs px-2 py-1 rounded border border-primary-300 text-primary-700 hover:bg-primary-50 dark:border-primary-500 dark:text-primary-300 dark:hover:bg-primary-900/20"
-                                                                >
-                                                                    Change
-                                                                </button>
-                                                            </div>
-                                                        ) : (
-                                                            <div className="space-y-2 w-[26rem]">
-                                                                <input
-                                                                    type="text"
-                                                                    value={item.item_search || ''}
-                                                                    onChange={(e) => updateItem(index, 'item_search', e.target.value)}
-                                                                    onFocus={() => { void refreshItems(); }}
-                                                                    placeholder="Search by code, name or rate"
-                                                                    disabled={!item.category_id}
-                                                                    className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
-                                                                />
-                                                                <select
-                                                                    value={item.item_id}
-                                                                    onChange={(e) => updateItem(index, 'item_id', e.target.value)}
-                                                                    onFocus={() => { void refreshItems(); }}
-                                                                    disabled={!item.category_id}
-                                                                    className="w-full px-2 py-1 border border-gray-300 dark:border-gray-600 rounded focus:ring-1 focus:ring-primary-500 bg-white disabled:bg-gray-100 dark:bg-gray-700 dark:disabled:bg-gray-800 text-gray-900 dark:text-white text-sm"
-                                                                >
-                                                                    <option value="">{item.category_id ? 'Select Item' : 'Select category first'}</option>
-                                                                    {getFilteredItemsForRow(item).map((itm) => (
-                                                                        <option key={itm.id} value={itm.id}>{`${getItemLabel(itm)} (Rs. ${parseFloat(itm.default_unit_price || itm.unit_price || 0).toFixed(2)})`}</option>
-                                                                    ))}
-                                                                </select>
-                                                            </div>
-                                                        )}
+                                                        <SearchableSelect
+                                                            options={productOptions}
+                                                            value={item.item_id || ''}
+                                                            onChange={(value) => updateItem(index, 'item_id', value)}
+                                                            placeholder={item.category_id ? 'Search product, code or HSN' : 'Select category first'}
+                                                            disabled={!item.category_id}
+                                                            loading={itemsLoading}
+                                                            emptyMessage="No products in this category."
+                                                            className="min-w-[18rem]"
+                                                            onFocus={() => { void refreshItems(); }}
+                                                        />
                                                     </td>
                                                     <td className="px-4 py-3 min-w-32">
                                                         <input

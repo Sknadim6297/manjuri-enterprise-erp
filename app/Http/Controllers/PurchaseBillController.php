@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 use App\Models\PurchaseBill;
 use App\Models\Vendor;
 use App\Models\Customer;
+use App\Models\Category;
 use App\Models\Item;
 use App\Models\PurchaseBillItem;
 use App\Models\PurchaseReturnItem;
@@ -149,6 +150,7 @@ class PurchaseBillController extends Controller
     public function create()
     {
         $vendors = Vendor::select('id', 'name', 'address', 'gst_number', 'state', 'state_code')->orderBy('name')->get();
+        $categories = Category::where('is_active', true)->orderBy('name')->get(['id', 'name']);
         $customers = Customer::select('id', 'name', 'address')->orderBy('name')->get();
         $items = Item::active()
             ->with([
@@ -162,6 +164,7 @@ class PurchaseBillController extends Controller
 
         return Inertia::render('PurchaseBills/CreateNew', [
             'vendors' => $vendors,
+            'categories' => $categories,
             'customers' => $customers,
             'items' => $items,
             'companyStateCode' => $this->gstCalculationService->companyStateCode(),
@@ -241,8 +244,6 @@ class PurchaseBillController extends Controller
                 $purchaseBill->update(['attachments' => $attachments]);
             }
 
-            $this->syncPurchaseInventory($purchaseBill, $computed['inventory_lines'], null, $status);
-
             DB::commit();
 
             $redirect = redirect()->route('purchase-bills.show', $purchaseBill->id)
@@ -308,6 +309,11 @@ class PurchaseBillController extends Controller
                 'id', 'item_code', 'name', 'category_id', 'hsn_code', 'unit_type', 'primary_unit_id',
                 'default_unit_price', 'default_discount_percentage', 'gst_percentage', 'gst_master_id', 'gst_classification',
             ]);
+        $categories = Category::query()
+            ->where('is_active', true)
+            ->orWhereHas('items', fn ($query) => $query->whereIn('items.id', $existingItemIds))
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
         $lineItems = $purchaseBill->purchaseBillItems->map(function (PurchaseBillItem $line) {
             $gstRate = (float) $line->gst_rate > 0
@@ -335,6 +341,7 @@ class PurchaseBillController extends Controller
             'purchaseBill' => $billData,
             'lineItems' => $lineItems,
             'vendors' => $vendors,
+            'categories' => $categories,
             'items' => $items,
             'companyStateCode' => $this->gstCalculationService->companyStateCode(),
             'companyState' => \App\Models\Setting::getValue('company_state', ''),
@@ -370,7 +377,6 @@ class PurchaseBillController extends Controller
                 );
 
                 $computed = $this->buildPurchaseComputation($validated, $items, $vendor, false, $purchaseBill);
-                $oldInventoryLines = $this->purchaseBillInventoryLines($purchaseBill);
                 $oldStatus = $purchaseBill->status;
                 $newStatus = $validated['status'] ?? $oldStatus;
                 $billPayload = $computed['payload'];
@@ -421,8 +427,6 @@ class PurchaseBillController extends Controller
                 ]));
 
                 $this->syncPurchaseBillItems($purchaseBill, $computed['line_records'], $items);
-                $this->syncPurchaseInventory($purchaseBill, $computed['inventory_lines'], $oldStatus, $newStatus, $oldInventoryLines);
-
                 return $purchaseBill;
             });
 
@@ -462,8 +466,6 @@ class PurchaseBillController extends Controller
     {
         try {
             $purchaseBill = PurchaseBill::findOrFail($id);
-
-            $this->inventoryService->reverseReferenceMovements('purchase_bill', (int) $purchaseBill->id, 'purchase bill deleted');
 
             // Delete associated files
             if ($purchaseBill->attachments) {
@@ -936,88 +938,6 @@ class PurchaseBillController extends Controller
         }
     }
 
-    private function inventoryAppliesForStatus(?string $status): bool
-    {
-        return in_array($status, ['received', 'completed'], true);
-    }
-
-    private function purchaseBillInventoryLines(PurchaseBill $purchaseBill): array
-    {
-        $lines = $purchaseBill->purchaseBillItems;
-        if ($lines->isEmpty()) {
-            $lines = collect($purchaseBill->items ?? []);
-        }
-
-        $inventoryLines = [];
-        foreach ($lines as $line) {
-            $itemId = (int) data_get($line, 'item_id', 0);
-            $item = $itemId > 0 ? Item::with('category')->find($itemId) : null;
-            if (! $item) {
-                continue;
-            }
-            $unitId = (int) data_get($line, 'unit_id', 0);
-            $unit = $this->resolveItemUnit($item, $unitId > 0 ? $unitId : null);
-            $inventoryLines[] = [
-                'item' => $item,
-                'unit' => $unit,
-                'quantity' => (float) data_get($line, 'quantity', 0),
-                'unit_cost' => (float) data_get($line, 'unit_price', 0),
-            ];
-        }
-
-        return $inventoryLines;
-    }
-
-    private function syncPurchaseInventory(
-        PurchaseBill $purchaseBill,
-        array $inventoryLines,
-        ?string $oldStatus,
-        string $newStatus,
-        array $oldInventoryLines = []
-    ): void {
-        $wasApplied = $this->inventoryAppliesForStatus($oldStatus);
-        $shouldApply = $this->inventoryAppliesForStatus($newStatus);
-        $oldQuantities = $this->aggregateInventoryLines($wasApplied ? $oldInventoryLines : []);
-        $newQuantities = $this->aggregateInventoryLines($shouldApply ? $inventoryLines : []);
-
-        foreach (array_unique(array_merge(array_keys($oldQuantities), array_keys($newQuantities))) as $key) {
-            $oldLine = $oldQuantities[$key] ?? null;
-            $newLine = $newQuantities[$key] ?? null;
-            $line = $newLine ?? $oldLine;
-            $delta = round(($newLine['quantity'] ?? 0) - ($oldLine['quantity'] ?? 0), 3);
-            if (abs($delta) < 0.0001) {
-                continue;
-            }
-
-            $this->inventoryService->applyMovement(
-                $line['item'],
-                $line['unit'],
-                $delta,
-                $delta > 0 ? 'in' : 'out',
-                'purchase_bill',
-                (int) $purchaseBill->id,
-                'Purchase Bill edit adjustment: '.$purchaseBill->po_number,
-                false,
-                $delta > 0 ? (float) $line['unit_cost'] : null
-            );
-        }
-    }
-
-    private function aggregateInventoryLines(array $lines): array
-    {
-        $aggregated = [];
-        foreach ($lines as $line) {
-            $key = $line['item']->id.':'.$line['unit']->id;
-            if (! isset($aggregated[$key])) {
-                $aggregated[$key] = $line;
-                $aggregated[$key]['quantity'] = 0.0;
-            }
-            $aggregated[$key]['quantity'] += (float) $line['quantity'];
-        }
-
-        return $aggregated;
-    }
-
     private function resolveItemUnit(Item $item, ?int $unitId): Unit
     {
         if ($unitId) {
@@ -1064,11 +984,6 @@ class PurchaseBillController extends Controller
                 ->withErrors(['error' => 'Cancelled purchase bills cannot be returned.']);
         }
 
-        if (! $this->inventoryAppliesForStatus($purchaseBill->status)) {
-            return redirect()->route('purchase-bills.show', $purchaseBill->id)
-                ->withErrors(['error' => 'Stock was not received on this bill; return is not allowed.']);
-        }
-
         $lines = $purchaseBill->purchaseBillItems->map(function (PurchaseBillItem $line) {
             $prior = $this->returnedQuantityForPurchaseLine($line->id);
             $originalQty = (float) $line->quantity;
@@ -1096,7 +1011,7 @@ class PurchaseBillController extends Controller
     {
         $purchaseBill = PurchaseBill::with(['vendor', 'purchaseBillItems.item'])->findOrFail($id);
 
-        if ($purchaseBill->isDebitNote() || $purchaseBill->status === 'cancelled' || ! $this->inventoryAppliesForStatus($purchaseBill->status)) {
+        if ($purchaseBill->isDebitNote() || $purchaseBill->status === 'cancelled') {
             throw ValidationException::withMessages(['error' => 'Invalid purchase bill for return.']);
         }
 
@@ -1224,19 +1139,6 @@ class PurchaseBillController extends Controller
                     'quantity_returned' => $meta['qty_returned'],
                 ]);
 
-                $item = Item::find($source->item_id);
-                $unit = Unit::find($source->unit_id);
-                if ($item && $unit) {
-                    $this->inventoryService->applyMovement(
-                        $item,
-                        $unit,
-                        -1 * (float) $meta['qty_returned'],
-                        'purchase_return',
-                        'purchase_bill',
-                        (int) $debitNote->id,
-                        'Debit note '.$poNumber.' purchase return'
-                    );
-                }
             }
 
             $purchaseBill->total = max(0, round((float) $purchaseBill->total - $debitTotal, 2));

@@ -150,18 +150,22 @@ class StockController extends Controller
             : -((float) $validated['quantity']);
 
         try {
+            $stock->refresh();
+            $previousQuantity = (float) $stock->quantity_on_hand;
             $adjustment = StockAdjustment::create([
                 'stock_id' => $stock->id,
                 'item_id' => $item->id,
                 'unit_id' => $unit->id,
                 'quantity' => $validated['quantity'],
+                'previous_quantity' => $previousQuantity,
+                'new_quantity' => $previousQuantity + $signedQty,
                 'direction' => $validated['direction'],
                 'adjustment_date' => $validated['adjustment_date'],
                 'reason' => $validated['reason'],
                 'authorized_by' => Auth::id(),
             ]);
 
-            $this->inventoryService->applyMovement(
+            $movement = $this->inventoryService->applyMovement(
                 $item,
                 $unit,
                 $signedQty,
@@ -171,6 +175,12 @@ class StockController extends Controller
                 $validated['reason'].' (date: '.$validated['adjustment_date'].')',
                 false
             );
+            $adjustment->update([
+                'unit_id' => $movement->unit_id,
+                'quantity' => $movement->quantity,
+                'previous_quantity' => $previousQuantity,
+                'new_quantity' => $previousQuantity + ($movement->direction === 'in' ? 1 : -1) * (float) $movement->quantity,
+            ]);
         } catch (InvalidArgumentException|\RuntimeException $e) {
             if (isset($adjustment)) {
                 $adjustment->delete();

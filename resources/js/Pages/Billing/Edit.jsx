@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useCallback, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
+import SearchableSelect from '@/Components/SearchableSelect';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
 import { normalizeStateCode as padStateCode } from '@/utils/indianStates';
@@ -137,7 +138,8 @@ export default function Edit({
     flash,
 }) {
     const mapInvoiceProductItems = () =>
-        (invoice.product_items || []).map((item) => ({
+        (invoice.product_items || []).map((item, index) => ({
+            row_key: `sales-existing-${item.id || index}`,
             category_id: item.category_id ? String(item.category_id) : '',
             item_id: item.item_id ? String(item.item_id) : String(item.stock?.item_id || ''),
             stock_id: item.stock_id ? String(item.stock_id) : '',
@@ -148,8 +150,16 @@ export default function Edit({
             discount_amount: item.discount_amount != null ? String(item.discount_amount) : '',
             hsn_code: item.hsn_code || '',
             gst_classification: item.gst_classification || '',
+            gst_percentage: item.gst_rate != null ? String(item.gst_rate) : '0',
+            gst_master: {
+                classification: item.gst_classification || 'taxable',
+                gst_percentage: item.gst_rate ?? 0,
+                cgst_percentage: item.cgst_rate ?? 0,
+                sgst_percentage: item.sgst_rate ?? 0,
+                igst_percentage: item.igst_rate ?? 0,
+            },
+            gst_rate_snapshot: true,
             available_stock: parseFloat(item.stock?.quantity_on_hand || 0),
-            stock_warning: false,
             line_total: parseFloat(item.total || 0),
             original_stock_id: item.stock_id ? String(item.stock_id) : '',
             original_quantity: item.quantity != null ? String(item.quantity) : '0',
@@ -240,8 +250,23 @@ export default function Edit({
                 map.set(String(item.id), { ...item, category_id: String(category.id) });
             });
         });
+        (invoice.product_items || []).forEach((line) => {
+            const existing = line.stock?.item;
+            const itemId = line.item_id || existing?.id;
+            if (!itemId || map.has(String(itemId))) return;
+            map.set(String(itemId), {
+                ...(existing || {}),
+                id: itemId,
+                name: existing?.name || line.product_name || 'Existing product',
+                item_code: existing?.item_code || '',
+                hsn_code: existing?.hsn_code || line.hsn_code || '',
+                category_id: String(line.category_id || existing?.category_id || ''),
+                units: existing?.units || [],
+                stocks: existing?.stocks?.length ? existing.stocks : (line.stock ? [line.stock] : []),
+            });
+        });
         return map;
-    }, [categories]);
+    }, [categories, invoice.product_items]);
 
     const unitMap = useMemo(() => {
         const map = new Map();
@@ -270,9 +295,14 @@ export default function Edit({
         );
     }, [unitMap]);
 
-    const getCategoryProducts = (categoryId) => {
+    const getCategoryProducts = (categoryId, selectedItemId = '') => {
         const category = categoryMap.get(String(categoryId));
-        return (category?.items || []).filter((item) => item.is_active !== false);
+        const products = (category?.items || []).filter((item) => item.is_active !== false);
+        const selected = itemMap.get(String(selectedItemId));
+        if (selected && String(selected.category_id) === String(categoryId) && !products.some((item) => String(item.id) === String(selectedItemId))) {
+            products.push(selected);
+        }
+        return products;
     };
 
     const selectedCustomer = useMemo(() => {
@@ -379,27 +409,11 @@ export default function Edit({
         return next;
     };
 
-    const evaluateStockWarning = (row) => {
-        const product = itemMap.get(String(row.item_id));
-        const stock = product ? resolveStockForItemUnit(product, row.unit_id) : null;
-        const baseAvailable = stock
-            ? parseFloat(stock.quantity_on_hand || 0)
-            : parseFloat(row.available_stock || 0);
-        const originalQty = parseFloat(row.original_quantity || 0);
-        const restoredQty =
-            row.stock_id && row.original_stock_id && String(row.stock_id) === String(row.original_stock_id)
-                ? originalQty
-                : 0;
-        const availableStock = baseAvailable + restoredQty;
-        const requiredQty = parseFloat(row.quantity || 0);
-        const insufficient = !!row.stock_id && requiredQty > 0 && requiredQty > availableStock;
-        return { insufficient, availableStock };
-    };
-
     const addProductItem = () => {
         setData('product_items', [
             ...data.product_items,
             {
+                row_key: `sales-edit-${Date.now()}-${Math.random()}`,
                 category_id: '',
                 item_id: '',
                 stock_id: '',
@@ -411,7 +425,6 @@ export default function Edit({
                 hsn_code: '',
                 gst_classification: '',
                 available_stock: 0,
-                stock_warning: false,
                 line_total: 0,
             },
         ]);
@@ -419,7 +432,6 @@ export default function Edit({
 
     const updateProductItem = (index, field, value) => {
         const items = [...data.product_items];
-        const wasInsufficient = !!items[index].stock_warning;
         items[index] = { ...items[index], [field]: value };
 
         const category = categoryMap.get(String(items[index].category_id));
@@ -432,14 +444,18 @@ export default function Edit({
             items[index].hsn_code = '';
             items[index].unit_price = '';
             items[index].gst_classification = '';
+            items[index].gst_percentage = 0;
+            items[index].gst_master = null;
             items[index].discount_percentage = category ? String(category.discount_percentage ?? 0) : '0';
             items[index].discount_amount = '';
             items[index].available_stock = 0;
-            items[index].stock_warning = false;
         }
 
         if (field === 'item_id') {
             const product = itemMap.get(String(value));
+            if (product && String(data.product_items[index]?.item_id || '') !== String(value)) {
+                items[index].unit_price = String(product.selling_rate || product.selling_price || product.default_unit_price || 0);
+            }
             items[index] = enrichRowFromProduct(items[index], product, null);
             if (product && (!items[index].discount_percentage || parseFloat(items[index].discount_percentage) === 0)) {
                 items[index].discount_percentage = String(categoryDiscount ?? 0);
@@ -452,24 +468,6 @@ export default function Edit({
         }
 
         items[index] = recalcRowAmounts(items[index], categoryDiscount);
-
-        const stockState = evaluateStockWarning(items[index]);
-        items[index].available_stock = stockState.availableStock;
-        items[index].stock_warning = stockState.insufficient;
-
-        if (stockState.insufficient && !wasInsufficient) {
-            if (window.showWarning) {
-                window.showWarning('This product has insufficient stock');
-            } else {
-                alert('This product has insufficient stock');
-            }
-        }
-
-        if (!items[index].stock_id && items[index].item_id && items[index].unit_id) {
-            if (window.showWarning) {
-                window.showWarning('No stock record for this product and unit.');
-            }
-        }
 
         setData('product_items', items);
     };
@@ -831,7 +829,12 @@ export default function Edit({
                                     </thead>
                                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                                         {data.product_items.map((item, index) => {
-                                            const products = getCategoryProducts(item.category_id);
+                                            const products = getCategoryProducts(item.category_id, item.item_id);
+                                            const productOptions = products.map((product) => ({
+                                                value: String(product.id),
+                                                label: `${product.name}${product.item_code ? ` (${product.item_code})` : ''}`,
+                                                searchText: `${product.name} ${product.item_code || ''} ${product.hsn_code || ''}`,
+                                            }));
                                             const product = itemMap.get(String(item.item_id));
                                             const allowedUnits =
                                                 product?.units?.length > 0
@@ -841,41 +844,28 @@ export default function Edit({
                                                       : [];
 
                                             return (
-                                                <tr key={index} className="align-top">
+                                                <tr key={item.row_key || index} className="align-top">
                                                     <td className="px-2 py-2 min-w-[10rem]">
-                                                        <select
+                                                        <SearchableSelect
+                                                            options={(categories || []).map((category) => ({ value: String(category.id), label: category.name }))}
                                                             value={item.category_id}
-                                                            onChange={(e) => updateProductItem(index, 'category_id', e.target.value)}
-                                                            className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                                        >
-                                                            <option value="">Category</option>
-                                                            {(categories || []).map((category) => (
-                                                                <option key={category.id} value={category.id}>
-                                                                    {category.name}
-                                                                </option>
-                                                            ))}
-                                                        </select>
+                                                            onChange={(value) => updateProductItem(index, 'category_id', value)}
+                                                            placeholder="Search category"
+                                                            className="min-w-[10rem]"
+                                                        />
                                                         {productItemError(index, 'category_id') && (
                                                             <p className="text-red-600 text-xs mt-1">{productItemError(index, 'category_id')}</p>
                                                         )}
                                                     </td>
                                                     <td className="px-2 py-2 min-w-[12rem]">
-                                                        <select
+                                                        <SearchableSelect
+                                                            options={productOptions}
                                                             value={item.item_id}
-                                                            onChange={(e) => updateProductItem(index, 'item_id', e.target.value)}
+                                                            onChange={(value) => updateProductItem(index, 'item_id', value)}
                                                             disabled={!item.category_id}
-                                                            className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                                        >
-                                                            <option value="">Product</option>
-                                                            {products.map((p) => (
-                                                                <option key={p.id} value={p.id}>
-                                                                    {p.name}
-                                                                </option>
-                                                            ))}
-                                                        </select>
-                                                        {productItemError(index, 'stock_id') && (
-                                                            <p className="text-red-600 text-xs mt-1">{productItemError(index, 'stock_id')}</p>
-                                                        )}
+                                                            placeholder={item.category_id ? 'Search product, code or HSN' : 'Select category first'}
+                                                            emptyMessage="No products in this category."
+                                                        />
                                                     </td>
                                                     <td className="px-2 py-2 min-w-[8rem]">
                                                         <select
@@ -895,9 +885,6 @@ export default function Edit({
                                                             <p className="text-xs text-gray-500 mt-1">
                                                                 Avail: {parseFloat(item.available_stock || 0).toLocaleString('en-IN')}
                                                             </p>
-                                                        )}
-                                                        {item.stock_warning && (
-                                                            <p className="text-xs text-red-600 dark:text-red-400 mt-1">Low stock</p>
                                                         )}
                                                     </td>
                                                     <td className="px-2 py-2">
@@ -1096,7 +1083,6 @@ export default function Edit({
                                 </div>
                             )}
                             {errors.error && <div className="text-red-600 text-sm">{errors.error}</div>}
-                            {errors.stock && <div className="text-red-600 text-sm">{errors.stock}</div>}
                             {errors.gst && <div className="text-red-600 text-sm">{errors.gst}</div>}
                         </div>
                     </div>

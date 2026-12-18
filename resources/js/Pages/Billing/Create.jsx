@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useCallback, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
+import SearchableSelect from '@/Components/SearchableSelect';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
 import { normalizeStateCode as padStateCode } from '@/utils/indianStates';
@@ -243,9 +244,14 @@ export default function Create({
         );
     }, [unitMap]);
 
-    const getCategoryProducts = (categoryId) => {
+    const getCategoryProducts = (categoryId, selectedItemId = '') => {
         const category = categoryMap.get(String(categoryId));
-        return (category?.items || []).filter((item) => item.is_active !== false);
+        const products = (category?.items || []).filter((item) => item.is_active !== false);
+        const selected = itemMap.get(String(selectedItemId));
+        if (selected && String(selected.category_id) === String(categoryId) && !products.some((item) => String(item.id) === String(selectedItemId))) {
+            products.push(selected);
+        }
+        return products;
     };
 
     const selectedCustomer = useMemo(() => {
@@ -288,6 +294,8 @@ export default function Create({
             next.unit_id = '';
             next.hsn_code = '';
             next.gst_classification = '';
+            next.gst_percentage = 0;
+            next.gst_master = null;
             next.unit_price = '';
             next.available_stock = 0;
             return next;
@@ -352,21 +360,11 @@ export default function Create({
         return next;
     };
 
-    const evaluateStockWarning = (row) => {
-        const product = itemMap.get(String(row.item_id));
-        const stock = product ? resolveStockForItemUnit(product, row.unit_id) : null;
-        const availableStock = stock
-            ? parseFloat(stock.quantity_on_hand || 0)
-            : parseFloat(row.available_stock || 0);
-        const requiredQty = parseFloat(row.quantity || 0);
-        const insufficient = !!row.stock_id && requiredQty > 0 && requiredQty > availableStock;
-        return { insufficient, availableStock };
-    };
-
     const addProductItem = () => {
         setData('product_items', [
             ...data.product_items,
             {
+                row_key: `sales-${Date.now()}-${Math.random()}`,
                 category_id: '',
                 item_id: '',
                 stock_id: '',
@@ -378,7 +376,6 @@ export default function Create({
                 hsn_code: '',
                 gst_classification: '',
                 available_stock: 0,
-                stock_warning: false,
                 line_total: 0,
             },
         ]);
@@ -386,7 +383,6 @@ export default function Create({
 
     const updateProductItem = (index, field, value) => {
         const items = [...data.product_items];
-        const wasInsufficient = !!items[index].stock_warning;
         items[index] = { ...items[index], [field]: value };
 
         const category = categoryMap.get(String(items[index].category_id));
@@ -399,14 +395,18 @@ export default function Create({
             items[index].hsn_code = '';
             items[index].unit_price = '';
             items[index].gst_classification = '';
+            items[index].gst_percentage = 0;
+            items[index].gst_master = null;
             items[index].discount_percentage = category ? String(category.discount_percentage ?? 0) : '0';
             items[index].discount_amount = '';
             items[index].available_stock = 0;
-            items[index].stock_warning = false;
         }
 
         if (field === 'item_id') {
             const product = itemMap.get(String(value));
+            if (product && String(data.product_items[index]?.item_id || '') !== String(value)) {
+                items[index].unit_price = String(product.selling_rate || product.selling_price || product.default_unit_price || 0);
+            }
             items[index] = enrichRowFromProduct(items[index], product, null);
             if (product && (!items[index].discount_percentage || parseFloat(items[index].discount_percentage) === 0)) {
                 items[index].discount_percentage = String(categoryDiscount ?? 0);
@@ -419,24 +419,6 @@ export default function Create({
         }
 
         items[index] = recalcRowAmounts(items[index], categoryDiscount);
-
-        const stockState = evaluateStockWarning(items[index]);
-        items[index].available_stock = stockState.availableStock;
-        items[index].stock_warning = stockState.insufficient;
-
-        if (stockState.insufficient && !wasInsufficient) {
-            if (window.showWarning) {
-                window.showWarning('This product has insufficient stock');
-            } else {
-                alert('This product has insufficient stock');
-            }
-        }
-
-        if (!items[index].stock_id && items[index].item_id && items[index].unit_id) {
-            if (window.showWarning) {
-                window.showWarning('No stock record for this product and unit.');
-            }
-        }
 
         setData('product_items', items);
     };
@@ -797,7 +779,12 @@ export default function Create({
                                     </thead>
                                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                                         {data.product_items.map((item, index) => {
-                                            const products = getCategoryProducts(item.category_id);
+                                            const products = getCategoryProducts(item.category_id, item.item_id);
+                                            const productOptions = products.map((product) => ({
+                                                value: String(product.id),
+                                                label: `${product.name}${product.item_code ? ` (${product.item_code})` : ''}`,
+                                                searchText: `${product.name} ${product.item_code || ''} ${product.hsn_code || ''}`,
+                                            }));
                                             const product = itemMap.get(String(item.item_id));
                                             const allowedUnits =
                                                 product?.units?.length > 0
@@ -807,41 +794,28 @@ export default function Create({
                                                       : [];
 
                                             return (
-                                                <tr key={index} className="align-top">
+                                                <tr key={item.row_key || index} className="align-top">
                                                     <td className="px-2 py-2 min-w-[10rem]">
-                                            <select
-                                                value={item.category_id}
-                                                onChange={(e) => updateProductItem(index, 'category_id', e.target.value)}
-                                                            className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                            >
-                                                            <option value="">Category</option>
-                                                            {(categories || []).map((category) => (
-                                                    <option key={category.id} value={category.id}>
-                                                                    {category.name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                        <SearchableSelect
+                                                            options={(categories || []).map((category) => ({ value: String(category.id), label: category.name }))}
+                                                            value={item.category_id}
+                                                            onChange={(value) => updateProductItem(index, 'category_id', value)}
+                                                            placeholder="Search category"
+                                                            className="min-w-[10rem]"
+                                                        />
                                                         {productItemError(index, 'category_id') && (
                                                             <p className="text-red-600 text-xs mt-1">{productItemError(index, 'category_id')}</p>
                                                         )}
                                                     </td>
                                                     <td className="px-2 py-2 min-w-[12rem]">
-                                            <select
+                                                        <SearchableSelect
+                                                            options={productOptions}
                                                             value={item.item_id}
-                                                            onChange={(e) => updateProductItem(index, 'item_id', e.target.value)}
-                                                disabled={!item.category_id}
-                                                            className="w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md"
-                                                        >
-                                                            <option value="">Product</option>
-                                                            {products.map((p) => (
-                                                                <option key={p.id} value={p.id}>
-                                                                    {p.name}
-                                                    </option>
-                                                ))}
-                                                        </select>
-                                                        {productItemError(index, 'stock_id') && (
-                                                            <p className="text-red-600 text-xs mt-1">{productItemError(index, 'stock_id')}</p>
-                                                        )}
+                                                            onChange={(value) => updateProductItem(index, 'item_id', value)}
+                                                            disabled={!item.category_id}
+                                                            placeholder={item.category_id ? 'Search product, code or HSN' : 'Select category first'}
+                                                            emptyMessage="No products in this category."
+                                                        />
                                                     </td>
                                                     <td className="px-2 py-2 min-w-[8rem]">
                                                         <select
@@ -861,9 +835,6 @@ export default function Create({
                                                             <p className="text-xs text-gray-500 mt-1">
                                                                 Avail: {parseFloat(item.available_stock || 0).toLocaleString('en-IN')}
                                                             </p>
-                                                        )}
-                                                        {item.stock_warning && (
-                                                            <p className="text-xs text-red-600 dark:text-red-400 mt-1">Low stock</p>
                                                         )}
                                                     </td>
                                                     <td className="px-2 py-2">
@@ -1059,7 +1030,6 @@ export default function Create({
                                 </>
                             )}
                             {errors.error && <div className="text-red-600 text-sm">{errors.error}</div>}
-                            {errors.stock && <div className="text-red-600 text-sm">{errors.stock}</div>}
                             {errors.gst && <div className="text-red-600 text-sm">{errors.gst}</div>}
                         </div>
                     </div>

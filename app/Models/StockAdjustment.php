@@ -12,6 +12,8 @@ class StockAdjustment extends Model
         'item_id',
         'unit_id',
         'quantity',
+        'previous_quantity',
+        'new_quantity',
         'direction',
         'adjustment_date',
         'reason',
@@ -20,6 +22,8 @@ class StockAdjustment extends Model
 
     protected $casts = [
         'quantity' => 'decimal:3',
+        'previous_quantity' => 'decimal:3',
+        'new_quantity' => 'decimal:3',
         'adjustment_date' => 'date',
     ];
 

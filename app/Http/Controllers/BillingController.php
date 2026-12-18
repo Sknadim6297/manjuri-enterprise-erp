@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\CreditNoteItem;
 use App\Models\Invoice;
 use App\Models\InvoiceProductItem;
+use App\Models\Item;
 use App\Models\Payment;
 use App\Models\Stock;
 use App\Models\Setting;
@@ -26,7 +27,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use InvalidArgumentException;
-use RuntimeException;
 
 class BillingController extends Controller
 {
@@ -330,8 +330,6 @@ class BillingController extends Controller
 					$payment->update(['payment_number' => 'PAY-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT)]);
 				}
 
-				$this->applyStockMovementsForRows($invoice, $productRows, $invoiceNumber);
-
 				return $invoice;
 			});
 
@@ -341,8 +339,6 @@ class BillingController extends Controller
 			throw $e;
 		} catch (InvalidArgumentException $e) {
 			throw ValidationException::withMessages(['gst' => $e->getMessage()]);
-		} catch (RuntimeException $e) {
-			throw ValidationException::withMessages(['stock' => $e->getMessage()]);
 		} catch (\Throwable $e) {
 			Log::error('Failed to create invoice:', [
 				'error' => $e->getMessage(),
@@ -527,8 +523,6 @@ class BillingController extends Controller
 				$buyerLogoPath,
 				$roundOff
 			) {
-				$this->inventoryService->reverseReferenceMovements('invoice', (int) $billing->id, 'invoice update');
-
 				$amountPaid = (float) $billing->amount_paid;
 				$dueAmount = max(0, round($totalAmount - $amountPaid, 2));
 
@@ -560,7 +554,6 @@ class BillingController extends Controller
 
 				$billing->updatePaymentStatus();
 
-				$this->applyStockMovementsForRows($billing, $productRows, $billing->invoice_number);
 			});
 
 			return redirect()->route('billing.show', $billing->id)
@@ -569,8 +562,6 @@ class BillingController extends Controller
 			throw $e;
 		} catch (InvalidArgumentException $e) {
 			throw ValidationException::withMessages(['gst' => $e->getMessage()]);
-		} catch (RuntimeException $e) {
-			throw ValidationException::withMessages(['stock' => $e->getMessage()]);
 		} catch (\Throwable $e) {
 			Log::error('Failed to update invoice:', [
 				'error' => $e->getMessage(),
@@ -594,8 +585,6 @@ class BillingController extends Controller
 					return;
 				}
 
-				$this->inventoryService->reverseReferenceMovements('invoice', (int) $billing->id, 'invoice cancelled');
-
 				$billing->update([
 					'status' => 'cancelled',
 					'cancelled_at' => now(),
@@ -604,7 +593,7 @@ class BillingController extends Controller
 			});
 
 			return redirect()->route('billing.show', $billing->id)
-				->with('success', 'Invoice cancelled and stock reversed.');
+				->with('success', 'Invoice cancelled successfully.');
 		} catch (\Throwable $e) {
 			Log::error('Failed to cancel invoice:', [
 				'invoice_id' => $billing->id,
@@ -832,19 +821,6 @@ class BillingController extends Controller
 						'quantity_returned' => $meta['qty_returned'],
 					]);
 
-					$stock = Stock::with('item')->find($source->stock_id);
-					$unit = Unit::find($source->unit_id);
-					if ($stock?->item && $unit) {
-						$this->inventoryService->applyMovement(
-							$stock->item,
-							$unit,
-							(float) $meta['qty_returned'],
-							'sales_return',
-							'invoice',
-							(int) $creditNote->id,
-							'Credit note '.$creditNumber.' sales return'
-						);
-					}
 				}
 
 				$billing->total = max(0, round((float) $billing->total - $totalAmount, 2));
@@ -1042,8 +1018,9 @@ class BillingController extends Controller
 			'notes' => 'nullable|string|max:1000',
 			'is_gst_document' => 'nullable|boolean',
 			'product_items' => 'required|array|min:1',
-			'product_items.*.stock_id' => 'required|exists:stocks,id',
+			'product_items.*.item_id' => 'required|exists:items,id',
 			'product_items.*.category_id' => 'required|exists:categories,id',
+			'product_items.*.unit_id' => 'required|exists:units,id',
 			'product_items.*.quantity' => 'required|numeric|min:0.01',
 			'product_items.*.unit_price' => 'required|numeric|min:0',
 			'product_items.*.hsn_code' => 'nullable|string|max:32',
@@ -1100,13 +1077,13 @@ class BillingController extends Controller
 
 		$categoryIds = collect($productItems)->pluck('category_id')->unique()->filter()->values();
 		$categories = Category::whereIn('id', $categoryIds)->get()->keyBy('id');
-		$stocks = Stock::with(['item.gstMaster', 'item.units', 'item.category'])
-			->whereIn('id', collect($productItems)->pluck('stock_id')->filter()->unique()->values())
+		$items = Item::with(['gstMaster', 'units', 'category'])
+			->whereIn('id', collect($productItems)->pluck('item_id')->filter()->unique()->values())
 			->get()
 			->keyBy('id');
 
 		$units = Unit::query()
-			->whereIn('id', $stocks->pluck('unit_id')->filter()->unique())
+			->whereIn('id', collect($productItems)->pluck('unit_id')->filter()->unique()->values())
 			->get()
 			->keyBy('id');
 
@@ -1114,30 +1091,30 @@ class BillingController extends Controller
 		$lineMeta = [];
 
 		foreach ($productItems as $item) {
-			$stock = $stocks->get((int) $item['stock_id']);
+			$itemModel = $items->get((int) ($item['item_id'] ?? 0));
 			$submittedCategoryId = (int) ($item['category_id'] ?? 0);
-			$itemModel = $stock?->item;
 			$resolvedCategoryId = (int) ($itemModel->category_id ?? 0);
 
-			if (! $stock || ! $itemModel || $submittedCategoryId !== $resolvedCategoryId) {
+			if (! $itemModel || $submittedCategoryId !== $resolvedCategoryId) {
 				throw ValidationException::withMessages([
 					'product_items' => 'Selected product does not belong to the chosen category.',
 				]);
 			}
 
-			$unit = $units->get((int) $stock->unit_id);
-			if (! $unit && $stock->unit_id) {
-				$unit = Unit::find($stock->unit_id);
-			}
+			$unit = $units->get((int) ($item['unit_id'] ?? 0));
 			if (! $unit) {
 				throw ValidationException::withMessages([
-					'product_items' => "Stock for {$itemModel->name} has no unit configured.",
+					'product_items' => "Unit is not configured for {$itemModel->name}.",
 				]);
 			}
 
 			$quantity = (float) $item['quantity'];
 			$this->inventoryService->assertQuantityAllowed($unit, $quantity);
 			$this->inventoryService->assertItemUnitAllowed($itemModel, $unit);
+			$stockUnit = $this->inventoryService->hasVerifiedUnitConversion($itemModel)
+				? (Unit::find((int) $itemModel->primary_unit_id) ?? $unit)
+				: $unit;
+			$stock = $this->inventoryService->getOrCreateStock($itemModel, $stockUnit);
 
 			$unitPrice = (float) $item['unit_price'];
 			$grossAmount = $quantity * $unitPrice;
@@ -1182,48 +1159,7 @@ class BillingController extends Controller
 			];
 		}
 
-		$this->assertAggregatedStockAvailable($lineMeta, $existing);
-
 		return [$headerContext, $gstLines, $lineMeta];
-	}
-
-	protected function assertAggregatedStockAvailable(array $lineMeta, ?Invoice $existing = null): void
-	{
-		$newRequired = [];
-		foreach ($lineMeta as $meta) {
-			$stockId = (int) $meta['stock_id'];
-			$newRequired[$stockId] = ($newRequired[$stockId] ?? 0) + (float) ($meta['line_quantity'] ?? 0);
-		}
-
-		$oldRequired = [];
-		if ($existing) {
-			$existing->loadMissing('productItems');
-			foreach ($existing->productItems as $row) {
-				$stockId = (int) $row->stock_id;
-				$oldRequired[$stockId] = ($oldRequired[$stockId] ?? 0) + (float) $row->quantity;
-			}
-		}
-
-		$stockIds = array_unique(array_merge(array_keys($newRequired), array_keys($oldRequired)));
-		$stocks = Stock::whereIn('id', $stockIds)->get()->keyBy('id');
-		$insufficient = [];
-
-		foreach ($stockIds as $stockId) {
-			$delta = ($newRequired[$stockId] ?? 0) - ($oldRequired[$stockId] ?? 0);
-			if ($delta <= 0) {
-				continue;
-			}
-			$stock = $stocks->get($stockId);
-			if (! $stock || (float) $stock->quantity_on_hand < $delta) {
-				$insufficient[] = $stock ? $stock->item_name : "Stock #{$stockId}";
-			}
-		}
-
-		if (! empty($insufficient)) {
-			throw ValidationException::withMessages([
-				'stock' => 'Insufficient stock for: '.implode(', ', $insufficient),
-			]);
-		}
 	}
 
 	protected function calculateGstDocument(array $gstLines, string $supplyType, float $roundOff): array
@@ -1371,33 +1307,6 @@ class BillingController extends Controller
 		}
 
 		return $data;
-	}
-
-	protected function applyStockMovementsForRows(Invoice $invoice, array $productRows, string $invoiceNumber): void
-	{
-		foreach ($productRows as $row) {
-			$stock = Stock::with('item')->find($row['stock_id']);
-			if (! $stock || ! $stock->item) {
-				continue;
-			}
-
-			$unit = Unit::find($row['unit_id']);
-			if (! $unit) {
-				throw ValidationException::withMessages([
-					'stock' => 'Unit missing for stock movement.',
-				]);
-			}
-
-			$this->inventoryService->applyMovement(
-				$stock->item,
-				$unit,
-				-1 * (float) $row['quantity'],
-				'sale',
-				'invoice',
-				(int) $invoice->id,
-				'Invoice '.$invoiceNumber.' product sale'
-			);
-		}
 	}
 
 	protected function allocateInvoiceNumber(string $financialYear, BillingCompany $company): string

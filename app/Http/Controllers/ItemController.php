@@ -6,8 +6,10 @@ use App\Models\Category;
 use App\Models\GstMaster;
 use App\Models\Item;
 use App\Models\Stock;
+use App\Models\StockAdjustment;
 use App\Models\Unit;
 use App\Services\GstCalculationService;
+use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -68,7 +70,12 @@ class ItemController extends Controller
         }
 
         return Inertia::render('Items/Index', [
-            'items' => $query->paginate(15)->withQueryString(),
+            'items' => $query->with('stocks:id,item_id,unit_id,unit,quantity_on_hand')
+                ->paginate(15)
+                ->withQueryString()
+                ->through(fn (Item $item) => array_merge($item->toArray(), [
+                    'current_stock' => $this->currentStockForItem($item),
+                ])),
             'filters' => $request->only(['search', 'status', 'category_id']),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
         ]);
@@ -82,6 +89,7 @@ class ItemController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name', 'discount_percentage']),
             'gstMasters' => GstMaster::active()->orderBy('tax_name')->get(),
+            'canManageStock' => Auth::user()?->hasPermission('stock_management') ?? false,
         ]);
     }
 
@@ -93,6 +101,7 @@ class ItemController extends Controller
 
         $validated = $this->validateProduct($request);
         $this->assertCategoryUnits($validated);
+        $this->assertStockPermission($validated, null);
 
         DB::transaction(function () use ($validated) {
             $unit = Unit::find($validated['primary_unit_id']);
@@ -108,7 +117,8 @@ class ItemController extends Controller
             $item = Item::create($payload);
             $item->units()->sync($validated['allowed_unit_ids']);
 
-            $this->syncOpeningStock($item, (float) ($validated['opening_stock'] ?? 0), (float) ($validated['minimum_stock'] ?? 0));
+            $this->syncOpeningStock($item, 0, (float) ($validated['minimum_stock'] ?? 0));
+            $this->setCurrentStock($item, (float) ($validated['current_stock'] ?? 0), $unit);
         });
 
         return redirect()->route('items.index')->with('success', 'Product created successfully.');
@@ -124,15 +134,23 @@ class ItemController extends Controller
                 'primaryUnit',
                 'secondaryUnit',
                 'gstMaster',
-                'units'
+                'units',
+                'stocks.unitRef'
             ),
+            'stockAdjustments' => StockAdjustment::with(['authorizedBy:id,name', 'unit:id,name'])
+                ->where('item_id', $item->id)
+                ->latest()
+                ->get(),
         ]);
     }
 
     public function edit(Item $item)
     {
+        $item->load(['units:id,name,allows_decimal', 'primaryUnit', 'secondaryUnit', 'gstMaster', 'stocks:id,item_id,unit_id,unit,quantity_on_hand']);
+        $item->setAttribute('current_stock', $this->currentStockForItem($item));
+
         return Inertia::render('Items/Edit', [
-            'item' => $item->load(['units:id,name,allows_decimal', 'primaryUnit', 'secondaryUnit', 'gstMaster']),
+            'item' => $item,
             'categories' => Category::query()
                 ->where(function ($q) use ($item) {
                     $q->where('is_active', true)->orWhere('id', $item->category_id);
@@ -146,6 +164,7 @@ class ItemController extends Controller
                 })
                 ->orderBy('tax_name')
                 ->get(),
+            'canManageStock' => Auth::user()?->hasPermission('stock_management') ?? false,
         ]);
     }
 
@@ -157,6 +176,7 @@ class ItemController extends Controller
 
         $validated = $this->validateProduct($request, $item);
         $this->assertCategoryUnits($validated);
+        $this->assertStockPermission($validated, $item);
 
         DB::transaction(function () use ($validated, $item) {
             $unit = Unit::find($validated['primary_unit_id']);
@@ -173,7 +193,11 @@ class ItemController extends Controller
             $item->update($payload);
             $item->units()->sync($validated['allowed_unit_ids']);
 
-            $this->syncOpeningStock($item, (float) ($validated['opening_stock'] ?? 0), (float) ($validated['minimum_stock'] ?? 0));
+            $this->syncOpeningStock($item, 0, (float) ($validated['minimum_stock'] ?? 0));
+            $unit = Unit::find($validated['primary_unit_id']);
+            if (Auth::user()?->hasPermission('stock_management')) {
+                $this->setCurrentStock($item, (float) ($validated['current_stock'] ?? $this->currentStockForItem($item)), $unit);
+            }
         });
 
         return redirect()->route('items.index')->with('success', 'Product updated successfully.');
@@ -292,6 +316,7 @@ class ItemController extends Controller
             'default_unit_price' => 'nullable|numeric|min:0',
             'default_discount_percentage' => 'nullable|numeric|min:0|max:100',
             'opening_stock' => 'nullable|numeric|min:0',
+            'current_stock' => 'nullable|numeric|min:0',
             'minimum_stock' => 'nullable|numeric|min:0',
             'is_active' => 'boolean',
         ], [
@@ -352,12 +377,19 @@ class ItemController extends Controller
 
         $primaryUnit = Unit::find($primaryId);
         if ($primaryUnit && !$primaryUnit->allows_decimal) {
-            $opening = $validated['opening_stock'] ?? null;
-            if ($opening !== null && $opening !== '' && floor((float) $opening) != (float) $opening) {
+            $currentStock = $validated['current_stock'] ?? null;
+            if ($currentStock !== null && $currentStock !== '' && floor((float) $currentStock) != (float) $currentStock) {
                 throw ValidationException::withMessages([
-                    'opening_stock' => "Opening stock for {$primaryUnit->name} must be a whole number.",
+                    'current_stock' => "Current stock for {$primaryUnit->name} must be a whole number.",
                 ]);
             }
+        }
+
+        $currentStock = (float) ($validated['current_stock'] ?? 0);
+        if (round($currentStock, 3) !== $currentStock) {
+            throw ValidationException::withMessages([
+                'current_stock' => 'Current stock supports up to three decimal places.',
+            ]);
         }
     }
 
@@ -424,6 +456,83 @@ class ItemController extends Controller
 
         $stock->last_updated_by = Auth::id();
         $stock->save();
+    }
+
+    private function assertStockPermission(array $validated, ?Item $item): void
+    {
+        if ($item && ! array_key_exists('current_stock', $validated)) {
+            return;
+        }
+
+        $requested = (float) ($validated['current_stock'] ?? 0);
+        $current = $item ? $this->currentStockForItem($item) : 0.0;
+        if (abs($requested - $current) > 0.0001 && ! Auth::user()?->hasPermission('stock_management')) {
+            abort(403, 'You are not authorized to update current stock.');
+        }
+    }
+
+    private function currentStockForItem(Item $item): float
+    {
+        $stocks = $item->relationLoaded('stocks') ? $item->stocks : $item->stocks()->get();
+        $primaryUnitId = (int) $item->primary_unit_id;
+        $stock = $primaryUnitId
+            ? $stocks->first(fn (Stock $row) => (int) $row->unit_id === $primaryUnitId)
+            : null;
+
+        if (! $stock && $primaryUnitId) {
+            $unit = $item->relationLoaded('primaryUnit') ? $item->primaryUnit : Unit::find($primaryUnitId);
+            $stock = $stocks->first(fn (Stock $row) => $row->unit_id === null
+                && $unit
+                && in_array(strtolower((string) $row->unit), [strtolower($unit->name), strtolower((string) $unit->code)], true));
+        }
+
+        if (! $stock && ! $primaryUnitId) {
+            $stock = $stocks->first();
+        }
+
+        return (float) ($stock?->quantity_on_hand ?? 0);
+    }
+
+    private function setCurrentStock(Item $item, float $quantity, Unit $unit): void
+    {
+        $stock = app(InventoryService::class)->getOrCreateStock($item, $unit, true);
+        $previousQuantity = (float) $stock->quantity_on_hand;
+        if (abs($quantity - $previousQuantity) < 0.0001) {
+            return;
+        }
+
+        $delta = $quantity - $previousQuantity;
+        $adjustment = StockAdjustment::create([
+            'stock_id' => $stock->id,
+            'item_id' => $item->id,
+            'unit_id' => $unit->id,
+            'quantity' => abs($delta),
+            'previous_quantity' => $previousQuantity,
+            'new_quantity' => $quantity,
+            'direction' => $delta > 0 ? 'in' : 'out',
+            'adjustment_date' => now()->toDateString(),
+            'reason' => 'Current stock updated from product master',
+            'authorized_by' => Auth::id(),
+        ]);
+
+        try {
+            $movement = app(InventoryService::class)->applyMovement(
+                $item,
+                $unit,
+                $delta,
+                'adjustment',
+                'stock_adjustment',
+                (int) $adjustment->id,
+                'Current stock updated from product master'
+            );
+            $adjustment->update([
+                'previous_quantity' => $previousQuantity,
+                'new_quantity' => $previousQuantity + ($movement->direction === 'in' ? 1 : -1) * (float) $movement->quantity,
+            ]);
+        } catch (\InvalidArgumentException|\RuntimeException $exception) {
+            $adjustment->delete();
+            throw ValidationException::withMessages(['current_stock' => $exception->getMessage()]);
+        }
     }
 
     private function normalizeItemName($name): string

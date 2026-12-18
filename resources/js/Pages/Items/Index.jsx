@@ -1,13 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { PlusIcon, PencilIcon, TrashIcon, EyeIcon } from '@heroicons/react/24/outline';
 import { route } from '@/utils/route';
 
-export default function Index({     items, filters }) {
+export default function Index({ items, filters, flash }) {
     const [search, setSearch] = useState(filters?.search || '');
     const [status, setStatus] = useState(filters?.status || '');
     const { delete: deleteItem } = useForm();
+
+    useEffect(() => {
+        if (flash?.success) window.showSuccess?.(flash.success);
+        if (flash?.error) window.showError?.(flash.error);
+    }, [flash]);
 
     const handleDelete = (id) => {
         if (confirm('Are you sure you want to delete this item?')) {
@@ -85,6 +90,7 @@ export default function Index({     items, filters }) {
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Name</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">HSN</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Unit Type</th>
+                                <th className="px-6 py-3 text-right text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Current Stock</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Default Discount %</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">GST Master / Rate</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-700 dark:text-gray-300 uppercase">Status</th>
@@ -93,19 +99,22 @@ export default function Index({     items, filters }) {
                         </thead>
                         <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                             {items.data && items.data.length > 0 ? (
-                                items.data.map((item) => (
+                                items.data.map((item) => {
+                                    const gstMaster = item.gstMaster ?? item.gst_master;
+                                    return (
                                     <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">{item.item_code}</td>
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{item.category?.name || 'Unassigned'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{item.name}</td>
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{item.hsn_code || '-'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{item.unit_type}</td>
+                                        <td className="px-6 py-4 text-sm text-right text-gray-700 dark:text-gray-300">{Number(item.current_stock || 0).toLocaleString('en-IN')} {item.unit_type}</td>
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{parseFloat(item.default_discount_percentage || 0).toFixed(2)}%</td>
                                         <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
-                                            <span className="block">{item.gstMaster?.tax_name || 'Unassigned'}</span>
+                                            <span className="block">{gstMaster?.tax_name || 'Unassigned'}</span>
                                             <span className="text-xs text-gray-500">
-                                                {item.gstMaster
-                                                    ? `${['exempted', 'exempt', 'nil_rated', 'non_gst'].includes(item.gstMaster.classification) ? item.gstMaster.classification.replaceAll('_', ' ') : `${Number(item.gstMaster.igst_percentage ?? item.gstMaster.gst_percentage ?? item.gst_percentage ?? 0)}% GST`}`
+                                                {gstMaster
+                                                    ? `${['exempted', 'exempt', 'nil_rated', 'non_gst'].includes(gstMaster.classification) ? gstMaster.classification.replaceAll('_', ' ') : `${Number(gstMaster.igst_percentage ?? gstMaster.gst_percentage ?? item.gst_percentage ?? 0)}% GST`}`
                                                     : `${item.gst_percentage || 0}%`}
                                             </span>
                                         </td>
@@ -130,10 +139,11 @@ export default function Index({     items, filters }) {
                                             </button>
                                         </td>
                                     </tr>
-                                ))
+                                    );
+                                })
                             ) : (
                                 <tr>
-                                    <td colSpan="9" className="px-6 py-8 text-center text-gray-600 dark:text-gray-400">
+                                    <td colSpan="10" className="px-6 py-8 text-center text-gray-600 dark:text-gray-400">
                                         No items found
                                     </td>
                                 </tr>

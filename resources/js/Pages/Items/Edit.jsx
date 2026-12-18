@@ -11,7 +11,7 @@ function gstMasterLabel(master) {
     return `${master.tax_name} - ${zeroTax ? classification : `${rate}% GST`}`;
 }
 
-export default function Edit({ item, categories = [], gstMasters = [], flash }) {
+export default function Edit({ item, categories = [], gstMasters = [], canManageStock = false, flash }) {
     const { data, setData, put, processing, errors } = useForm({
         category_id: item.category_id || '',
         name: item.name || '',
@@ -28,6 +28,7 @@ export default function Edit({ item, categories = [], gstMasters = [], flash }) 
         selling_rate: String(item.selling_rate ?? item.default_unit_price ?? 0),
         default_discount_percentage: String(item.default_discount_percentage ?? 0),
         opening_stock: String(item.opening_stock ?? 0),
+        current_stock: String(item.current_stock ?? 0),
         minimum_stock: String(item.minimum_stock ?? 0),
         is_active: !!item.is_active,
     });
@@ -44,6 +45,10 @@ export default function Edit({ item, categories = [], gstMasters = [], flash }) 
         if (flash?.success) window.showSuccess?.(flash.success);
         if (flash?.error) window.showError?.(flash.error);
     }, [flash]);
+
+    useEffect(() => {
+        if (errors.current_stock) window.showError?.(errors.current_stock);
+    }, [errors.current_stock]);
 
     useEffect(() => {
         const itemName = data.name.trim();
@@ -105,7 +110,7 @@ export default function Edit({ item, categories = [], gstMasters = [], flash }) 
     };
 
     const primaryUnit = availableUnits.find((u) => String(u.id) === String(data.primary_unit_id));
-    const openingStep = primaryUnit && !primaryUnit.allows_decimal ? '1' : '0.01';
+    const openingStep = primaryUnit && !primaryUnit.allows_decimal ? '1' : '0.001';
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -214,8 +219,9 @@ export default function Edit({ item, categories = [], gstMasters = [], flash }) 
                                 <input type="number" step="0.01" min="0" value={data.selling_rate} onChange={(e) => setData('selling_rate', e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium mb-2">Opening Stock</label>
-                                <input type="number" step={openingStep} min="0" value={data.opening_stock} onChange={(e) => setData('opening_stock', e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" />
+                                <label className="block text-sm font-medium mb-2">Current Stock ({primaryUnit?.name || 'primary unit'})</label>
+                                <input type="number" step={openingStep} min="0" value={data.current_stock} disabled={!canManageStock} onChange={(e) => setData('current_stock', e.target.value)} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 disabled:opacity-60" />
+                                {errors.current_stock && <p className="text-red-600 text-sm mt-1">{errors.current_stock}</p>}
                             </div>
                             <div>
                                 <label className="block text-sm font-medium mb-2">Minimum Stock</label>
