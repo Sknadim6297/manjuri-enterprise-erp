@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import SidebarLayout from '../../Layouts/SidebarLayout';
 import { route } from '@/utils/route';
-import { ArrowLeftIcon, PencilIcon, TrashIcon, DocumentIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, PencilIcon, TrashIcon, DocumentIcon, EyeIcon, ArrowDownTrayIcon, PrinterIcon } from '@heroicons/react/24/outline';
 
 export default function Show({ auth, purchaseBill, flash }) {
     useEffect(() => {
@@ -76,6 +76,35 @@ export default function Show({ auth, purchaseBill, flash }) {
                                         Purchase Return
                                     </Link>
                                 )}
+                                <a
+                                    href={route('purchase-bills.invoice.view', purchaseBill.id)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                >
+                                    <EyeIcon className="w-4 h-4 mr-2" />
+                                    View Invoice
+                                </a>
+                                <a
+                                    href={route('purchase-bills.invoice.download', purchaseBill.id)}
+                                    className="inline-flex items-center bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                >
+                                    <ArrowDownTrayIcon className="w-4 h-4 mr-2" />
+                                    Download PDF
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const printWindow = window.open(route('purchase-bills.invoice.view', purchaseBill.id), '_blank', 'noopener,noreferrer');
+                                        if (printWindow) {
+                                            window.setTimeout(() => printWindow.print(), 1200);
+                                        }
+                                    }}
+                                    className="inline-flex items-center bg-gray-700 hover:bg-gray-800 text-white px-4 py-2 rounded-lg transition-colors duration-200"
+                                >
+                                    <PrinterIcon className="w-4 h-4 mr-2" />
+                                    Print
+                                </button>
                                 {purchaseBill.vendor_id && (
                                     <Link
                                         href={`${route('reports.ledger')}?party_type=vendor&party_id=${purchaseBill.vendor_id}`}

@@ -20,6 +20,8 @@ use App\Models\Unit;
 use App\Services\GstCalculationService;
 use App\Services\InventoryService;
 use App\Exports\PurchaseBillsExport;
+use App\Models\Setting;
+use App\Support\IndianCurrency;
 use InvalidArgumentException;
 use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -281,6 +283,172 @@ class PurchaseBillController extends Controller
         return Inertia::render('PurchaseBills/Show', [
             'purchaseBill' => $purchaseBill
         ]);
+    }
+
+    public function viewInvoice(PurchaseBill $purchaseBill)
+    {
+        $purchaseBill->load(['vendor', 'purchaseBillItems.item', 'creator']);
+        $pdf = Pdf::loadView('purchase-bills.purchase-invoice-pdf', $this->purchaseInvoiceViewData($purchaseBill));
+        $pdf->setPaper('a4', 'portrait');
+
+        $filename = $this->purchaseInvoiceFilename($purchaseBill);
+
+        return $pdf->stream($filename);
+    }
+
+    public function downloadInvoice(PurchaseBill $purchaseBill)
+    {
+        $purchaseBill->load(['vendor', 'purchaseBillItems.item', 'creator']);
+        $pdf = Pdf::loadView('purchase-bills.purchase-invoice-pdf', $this->purchaseInvoiceViewData($purchaseBill));
+        $pdf->setPaper('a4', 'portrait');
+
+        return $pdf->download($this->purchaseInvoiceFilename($purchaseBill));
+    }
+
+    private function purchaseInvoiceViewData(PurchaseBill $purchaseBill): array
+    {
+        $company = Setting::getCompanySettings();
+
+        $lineItems = $purchaseBill->purchaseBillItems->map(function (PurchaseBillItem $line) {
+            $itemName = trim((string) ($line->product_name ?: ($line->item->name ?? '')));
+
+            return [
+                'name' => $itemName !== '' ? $itemName : 'Item',
+                'hsn_code' => $line->hsn_code ?: ($line->item->hsn_code ?? ''),
+                'quantity' => (float) $line->quantity,
+                'unit' => trim((string) ($line->unit_name ?: '')),
+                'unit_price' => (float) $line->unit_price,
+                'discount_percentage' => (float) ($line->discount_percentage ?? 0),
+                'discount_amount' => (float) ($line->discount_amount ?? 0),
+                'taxable_amount' => (float) $line->taxable_amount,
+                'gst_rate' => (float) ($line->gst_rate > 0 ? $line->gst_rate : ($line->gst_percentage ?? 0)),
+                'cgst_rate' => (float) ($line->cgst_rate ?? 0),
+                'sgst_rate' => (float) ($line->sgst_rate ?? 0),
+                'igst_rate' => (float) ($line->igst_rate ?? 0),
+                'cgst_amount' => (float) ($line->cgst_amount ?? 0),
+                'sgst_amount' => (float) ($line->sgst_amount ?? 0),
+                'igst_amount' => (float) ($line->igst_amount ?? 0),
+                'total' => (float) $line->total,
+            ];
+        })->values()->all();
+
+        if (empty($lineItems) && is_array($purchaseBill->items)) {
+            $lineItems = collect($purchaseBill->items)->map(function (array $item) {
+                $quantity = (float) ($item['quantity'] ?? 0);
+                $unitPrice = (float) ($item['unit_price'] ?? 0);
+                $discountPercentage = (float) ($item['discount_percentage'] ?? 0);
+                $taxableAmount = isset($item['taxable_amount'])
+                    ? (float) $item['taxable_amount']
+                    : round($quantity * $unitPrice * (1 - ($discountPercentage / 100)), 2);
+
+                return [
+                    'name' => $item['product'] ?? $item['product_name'] ?? 'Item',
+                    'hsn_code' => $item['hsn_code'] ?? '',
+                    'quantity' => $quantity,
+                    'unit' => $item['measurement'] ?? $item['unit_name'] ?? '',
+                    'unit_price' => $unitPrice,
+                    'discount_percentage' => $discountPercentage,
+                    'discount_amount' => isset($item['discount_amount']) ? (float) $item['discount_amount'] : round($quantity * $unitPrice * ($discountPercentage / 100), 2),
+                    'taxable_amount' => $taxableAmount,
+                    'gst_rate' => (float) ($item['gst_rate'] ?? $item['gst_percentage'] ?? 0),
+                    'cgst_rate' => (float) ($item['cgst_rate'] ?? 0),
+                    'sgst_rate' => (float) ($item['sgst_rate'] ?? 0),
+                    'igst_rate' => (float) ($item['igst_rate'] ?? 0),
+                    'cgst_amount' => (float) ($item['cgst_amount'] ?? 0),
+                    'sgst_amount' => (float) ($item['sgst_amount'] ?? 0),
+                    'igst_amount' => (float) ($item['igst_amount'] ?? 0),
+                    'total' => (float) ($item['total'] ?? $taxableAmount),
+                ];
+            })->values()->all();
+        }
+
+        $supplierAddress = trim((string) ($purchaseBill->vendor_address ?: ($purchaseBill->vendor->address ?? '')));
+        $supplierGstin = trim((string) ($purchaseBill->vendor_gstin ?: ($purchaseBill->vendor->gst_number ?? '')));
+        $supplierState = trim((string) ($purchaseBill->vendor_state ?: ($purchaseBill->vendor->state ?? '')));
+        $supplierStateCode = trim((string) ($purchaseBill->vendor_state_code ?: ($purchaseBill->vendor->state_code ?? '')));
+        $isIntra = ($purchaseBill->supply_type ?: 'intra') === 'intra';
+        $grandTotal = (float) ($purchaseBill->total ?: $purchaseBill->net_amount ?: 0);
+
+        $hsnSummary = collect($lineItems)->groupBy(fn (array $line) => (string) ($line['hsn_code'] ?: '-'))->map(function ($lines, $hsn) use ($isIntra) {
+            $taxable = $lines->sum('taxable_amount');
+            $cgstAmount = $lines->sum('cgst_amount');
+            $sgstAmount = $lines->sum('sgst_amount');
+            $igstAmount = $lines->sum('igst_amount');
+            $gstRate = (float) ($lines->max(fn (array $line) => (float) $line['gst_rate']));
+
+            return [
+                'hsn_code' => $hsn,
+                'taxable_value' => $taxable,
+                'cgst_rate' => $isIntra ? $gstRate / 2 : 0,
+                'cgst_amount' => $cgstAmount,
+                'sgst_rate' => $isIntra ? $gstRate / 2 : 0,
+                'sgst_amount' => $sgstAmount,
+                'igst_rate' => $isIntra ? 0 : $gstRate,
+                'igst_amount' => $igstAmount,
+                'total_tax' => $cgstAmount + $sgstAmount + $igstAmount,
+            ];
+        })->values()->all();
+
+        $companyLogo = $this->resolvePurchaseInvoiceLogo($company['company_logo'] ?? '');
+
+        return array_merge($company, [
+            'purchaseBill' => $purchaseBill,
+            'lineItems' => $lineItems,
+            'supplierAddress' => $supplierAddress,
+            'supplierGstin' => $supplierGstin,
+            'supplierState' => $supplierState,
+            'supplierStateCode' => $supplierStateCode,
+            'companyLogo' => $companyLogo,
+            'subtotal' => (float) $purchaseBill->subtotal,
+            'taxable_total' => (float) $purchaseBill->taxable_amount,
+            'discount' => (float) $purchaseBill->discount,
+            'delivery_charges' => (float) $purchaseBill->delivery_charges,
+            'cgst' => (float) $purchaseBill->cgst_amount,
+            'sgst' => (float) $purchaseBill->sgst_amount,
+            'igst' => (float) $purchaseBill->igst_amount,
+            'round_off' => (float) $purchaseBill->round_off,
+            'tcs' => (float) $purchaseBill->tcs_amount,
+            'grand_total' => $grandTotal,
+            'total_quantity' => collect($lineItems)->sum('quantity'),
+            'show_cgst_sgst' => $isIntra && ((float) $purchaseBill->cgst_amount > 0 || (float) $purchaseBill->sgst_amount > 0),
+            'show_igst' => ! $isIntra && (float) $purchaseBill->igst_amount > 0,
+            'amount_in_words' => IndianCurrency::toWords($grandTotal),
+            'tax_amount_in_words' => IndianCurrency::toWords((float) $purchaseBill->total_gst),
+            'hsn_summary' => $hsnSummary,
+            'is_cancelled' => $purchaseBill->status === 'cancelled' || $purchaseBill->cancelled_at,
+        ]);
+    }
+
+    private function purchaseInvoiceFilename(PurchaseBill $purchaseBill): string
+    {
+        $number = $purchaseBill->supplier_invoice_number
+            ?: $purchaseBill->po_number
+            ?: 'PO-'.$purchaseBill->id;
+        $safeNumber = preg_replace('/[^A-Za-z0-9_-]+/', '-', str_replace(['/', '\\'], '-', $number));
+
+        return 'purchase-invoice-'.$safeNumber.'.pdf';
+    }
+
+    private function resolvePurchaseInvoiceLogo(?string $logoPath): string
+    {
+        $logoPath = trim((string) $logoPath);
+        if ($logoPath === '') {
+            return public_path('images/sayan-sita-logo.png');
+        }
+
+        if (str_starts_with($logoPath, 'http://') || str_starts_with($logoPath, 'https://')) {
+            return $logoPath;
+        }
+
+        if (str_starts_with($logoPath, '/storage/') || str_starts_with($logoPath, 'storage/')) {
+            return public_path(ltrim(str_replace('/storage/', 'storage/', $logoPath), '/'));
+        }
+
+        if (str_starts_with($logoPath, '/')) {
+            return public_path(ltrim($logoPath, '/'));
+        }
+
+        return public_path($logoPath);
     }
 
     /**

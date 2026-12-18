@@ -75,6 +75,8 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('permission:purchase_bills')->group(function () {
+        Route::get('purchase-bills/{purchaseBill}/invoice/view', [PurchaseBillController::class, 'viewInvoice'])->name('purchase-bills.invoice.view');
+        Route::get('purchase-bills/{purchaseBill}/invoice/download', [PurchaseBillController::class, 'downloadInvoice'])->name('purchase-bills.invoice.download');
         Route::get('purchase-bills/{purchase_bill}/return', [PurchaseBillController::class, 'createReturn'])->name('purchase-bills.return.create');
         Route::post('purchase-bills/{purchase_bill}/return', [PurchaseBillController::class, 'storeReturn'])->name('purchase-bills.return.store');
         Route::resource('purchase-bills', PurchaseBillController::class);
