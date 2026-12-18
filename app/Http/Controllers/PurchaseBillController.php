@@ -285,9 +285,9 @@ class PurchaseBillController extends Controller
         ]);
     }
 
-    public function viewInvoice(PurchaseBill $purchaseBill)
+    public function viewInvoice(string $purchase_bill)
     {
-        $purchaseBill->load(['vendor', 'purchaseBillItems.item', 'creator']);
+        $purchaseBill = PurchaseBill::with(['vendor', 'purchaseBillItems.item', 'creator'])->findOrFail($purchase_bill);
         $pdf = Pdf::loadView('purchase-bills.purchase-invoice-pdf', $this->purchaseInvoiceViewData($purchaseBill));
         $pdf->setPaper('a4', 'portrait');
 
@@ -296,9 +296,9 @@ class PurchaseBillController extends Controller
         return $pdf->stream($filename);
     }
 
-    public function downloadInvoice(PurchaseBill $purchaseBill)
+    public function downloadInvoice(string $purchase_bill)
     {
-        $purchaseBill->load(['vendor', 'purchaseBillItems.item', 'creator']);
+        $purchaseBill = PurchaseBill::with(['vendor', 'purchaseBillItems.item', 'creator'])->findOrFail($purchase_bill);
         $pdf = Pdf::loadView('purchase-bills.purchase-invoice-pdf', $this->purchaseInvoiceViewData($purchaseBill));
         $pdf->setPaper('a4', 'portrait');
 
