@@ -9,6 +9,19 @@ if (typeof window !== 'undefined' && typeof window.Ziggy !== 'undefined') {
   Object.assign(Ziggy.routes, window.Ziggy.routes);
 }
 
+Object.assign(Ziggy.routes, {
+  'purchase-bills.invoice.view': {
+    uri: 'purchase-bills/{purchase_bill}/invoice/view',
+    methods: ['GET', 'HEAD'],
+    parameters: ['purchase_bill'],
+  },
+  'purchase-bills.invoice.download': {
+    uri: 'purchase-bills/{purchase_bill}/invoice/download',
+    methods: ['GET', 'HEAD'],
+    parameters: ['purchase_bill'],
+  },
+});
+
 const buildPathRegex = (uri) => {
   const escaped = uri.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const withParams = escaped.replace(/\\\{[^}]+\\\}/g, '[^/]+');
